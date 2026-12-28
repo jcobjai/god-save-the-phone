@@ -1,0 +1,53 @@
+{
+  "name": "god-save-the-phone",
+  "private": true,
+  "version": "0.0.1",
+  "description": "A state occasion about petty theft: a browser game set in a slice of London built from OpenStreetMap.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "fetch-map": "tsx scripts/fetch-osm.ts",
+    "bake-map": "tsx scripts/bake-map.ts",
+    "letter-signs": "tsx scripts/letter-signs.ts",
+    "shots": "tsx scripts/shots.ts",
+    "scenes": "tsx scripts/scenes.ts",
+    "share-picture": "tsx scripts/share-picture.ts",
+    "item-pictures": "tsx scripts/item-pictures.ts",
+    "title-picture": "tsx scripts/title-picture.ts",
+    "route": "tsx scripts/route.ts",
+    "plan-cuts": "tsx scripts/plan-cuts.ts",
+    "plan-radar": "tsx scripts/plan-radar.ts",
+    "plan-edge": "tsx scripts/plan-edge.ts",
+    "plan-areas": "tsx scripts/plan-areas.ts",
+    "audio:compose": "tsx scripts/audio/compose.ts",
+    "audio:render": "bash scripts/audio/render.sh",
+    "audio:sing": "python3 scripts/audio/sing.py",
+    "audio:manifest": "tsx scripts/audio/manifest.ts",
+    "audio:check": "tsx scripts/audio/check.ts",
+    "overlaps": "tsx scripts/overlaps.ts",
+    "bench": "tsx scripts/bench.ts",
+    "versus": "tsx scripts/versus.ts"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "howler": "2.2.4",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/earcut": "3.2.4",
+    "@types/howler": "2.2.13",
+    "@types/node": "^24.0.0",
+    "@types/three": "0.187.0",
+    "clipper-lib": "6.4.2",
+    "earcut": "3.2.4",
+    "playwright-core": "1.65.1",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,2433 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>God Save the Phone</title>
+    <meta name="description" content="A state occasion about petty theft. Free, in your browser, on a computer or a phone." />
+    <meta name="theme-color" content="#0b1433" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="God Save the Phone" />
+    <meta property="og:description" content="A state occasion about petty theft. Free, in your browser, on a computer or a phone." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        --ink: #0d0b10;
+        --cream: #fff4d6;
+        --gold: #ffc62e;
+        --red: #ff4b36;
+        --cyan: #6ff0ff;
+        --violet: #6c3fa8;
+        /* The broadcast look: navy glass, news red, a gilt hairline. */
+        --navy: #0b1433;
+        --glass: rgba(11, 20, 51, 0.88);
+        --news: #b80f1e;
+        --gilt: #d9b65a;
+        --gilt-light: #f4dc94;
+        --display: 'Gill Sans', 'Gill Sans Nova', 'Gill Sans MT', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        --plain: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        /* One HUD unit: scales with the smaller side of the window. */
+        --u: clamp(6.5px, 1.15vmin, 13px);
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #14161a;
+        color: var(--cream);
+        font-family: var(--display);
+        font-weight: 600;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      /* Text sits in boxes or carries its own soft shadow; nothing shouts. */
+      .ink {
+        text-shadow: none;
+      }
+      .open {
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.65);
+      }
+      #game {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+      #attribution {
+        position: fixed;
+        right: 0;
+        bottom: calc(var(--u) * 4);
+        z-index: 4;
+        padding: 1px 8px;
+        font: 11px/1.5 var(--plain);
+        color: #f2f2f2;
+        background: rgba(11, 20, 51, 0.82);
+      }
+      #attribution a {
+        color: inherit;
+      }
+      #debug {
+        position: fixed;
+        left: 8px;
+        top: 140px;
+        z-index: 5;
+        padding: 6px 8px;
+        font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace;
+        white-space: pre;
+        color: #9dff8a;
+        background: rgba(0, 0, 0, 0.65);
+        pointer-events: none;
+      }
+      #boot-error,
+      #loading {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: var(--navy);
+        z-index: 6;
+      }
+      #boot-error {
+        padding: 24px;
+        color: #ffb4a8;
+        font: 14px/1.5 var(--plain);
+        white-space: pre-wrap;
+      }
+      #loading {
+        align-content: center;
+        gap: calc(var(--u) * 1.4);
+        font-size: calc(var(--u) * 3.4);
+        color: #fff;
+      }
+      @media (pointer: coarse) {
+        #boot-error {
+          color: #fff;
+          font-size: 19px;
+        }
+      }
+      #loading small {
+        font-size: 0.5em;
+        font-weight: 400;
+        color: var(--gilt);
+      }
+      #loading-bar {
+        width: calc(var(--u) * 36);
+        height: calc(var(--u) * 0.6);
+        background: rgba(255, 255, 255, 0.18);
+        justify-self: center;
+      }
+      #loading-bar-fill {
+        height: 100%;
+        background: var(--gilt);
+      }
+      /* (Moved, not made wider: that goes on while the page is busy building.) */
+      #loading-bar-fill,
+      #soon {
+        transform: scaleX(0);
+        transform-origin: 0 0;
+        transition: transform 0.4s;
+      }
+      /* LOAD: the street behind the title, until the street itself is there (`npm run title-picture`). */
+      #still {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        background: var(--navy);
+        pointer-events: none;
+        transition: opacity 0.8s, visibility 0.8s;
+      }
+      #still img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      #still.gone {
+        opacity: 0;
+        visibility: hidden;
+      }
+      #soon {
+        position: fixed;
+        inset: auto 0 0 0;
+        height: 3px;
+        z-index: 4;
+        background: var(--gilt);
+        pointer-events: none;
+      }
+
+      /* --- on air ------------------------------------------------------------------------------- */
+      .hud {
+        position: fixed;
+        z-index: 2;
+        pointer-events: none;
+        user-select: none;
+      }
+      /* Comes on when there is something to say. */
+      #hud,
+      #mission,
+      #ticker,
+      #boost {
+        transition: opacity 0.4s, transform 0.4s;
+      }
+      .hud.off {
+        opacity: 0;
+      }
+      #hud.off {
+        transform: translateX(calc(var(--u) * 4));
+      }
+      #mission.off {
+        transform: translateX(calc(var(--u) * -4));
+      }
+      #ticker.off {
+        transform: translateY(100%);
+      }
+      #ticker.hushed:not(.off) {
+        opacity: 0.35;
+      }
+      .bar {
+        height: calc(var(--u) * 0.8);
+        background: rgba(255, 255, 255, 0.22);
+      }
+      .bar > div {
+        height: 100%;
+        width: 0;
+        background: #fff;
+      }
+      @keyframes blink {
+        50% {
+          opacity: 0.25;
+        }
+      }
+      @keyframes wipe {
+        from {
+          clip-path: inset(0 100% 0 0);
+        }
+        to {
+          clip-path: inset(0 0 0 0);
+        }
+      }
+
+      b,
+      h1 {
+        font-weight: 600;
+      }
+      /* One thing on air at a time. */
+      body:has(#menu:not([hidden])) .hud,
+      body.briefing .hud,
+      body:has(#busted:not([hidden])) .hud {
+        visibility: hidden;
+      }
+      body:has(#menu:not([hidden])) #attribution {
+        bottom: 0;
+      }
+
+      /* Going on air. */
+      #opening {
+        left: 0;
+        right: 0;
+        top: 25%;
+        display: grid;
+        justify-items: center;
+        line-height: 1.1;
+        opacity: 0;
+      }
+      #opening:not(.show) {
+        visibility: hidden;
+      }
+      #opening.show {
+        animation: onair 3.4s ease both;
+      }
+      @keyframes onair {
+        0% {
+          opacity: 0;
+          clip-path: inset(0 50% 0 50%);
+        }
+        14%,
+        82% {
+          opacity: 1;
+          clip-path: inset(0 0 0 0);
+        }
+        100% {
+          opacity: 0;
+          clip-path: inset(0 0 0 0);
+        }
+      }
+      #opening b {
+        padding: calc(var(--u) * 1) calc(var(--u) * 3);
+        font-size: calc(var(--u) * 5);
+        color: var(--navy);
+        background: #fff;
+      }
+      #opening span {
+        padding: calc(var(--u) * 0.7) calc(var(--u) * 2.4);
+        font-size: calc(var(--u) * 2.3);
+        font-weight: 400;
+        color: #fff;
+        background: var(--news);
+      }
+
+      /* Channel, place and time. */
+      #channel {
+        top: calc(var(--u) * 2.2);
+        left: calc(var(--u) * 2.6);
+        display: flex;
+        align-items: stretch;
+        font-size: calc(var(--u) * 2);
+        line-height: 1;
+      }
+      #channel > * {
+        padding: calc(var(--u) * 0.75) calc(var(--u) * 1.1);
+      }
+      #channel-live {
+        color: #fff;
+        background: var(--news);
+      }
+      #channel-name {
+        color: var(--navy);
+        background: #fff;
+        letter-spacing: 0.04em;
+      }
+      #channel-place {
+        font-weight: 400;
+        color: #fff;
+        background: var(--glass);
+        border-bottom: 2px solid var(--gilt);
+      }
+      #hud-clock {
+        padding-left: 0 !important;
+        color: #fff;
+        background: var(--glass);
+        border-bottom: 2px solid var(--gilt);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* What is on. */
+      #mission {
+        top: calc(var(--u) * 23);
+        left: calc(var(--u) * 2.6);
+        max-width: min(calc(var(--u) * 42), 46vw);
+        padding: calc(var(--u) * 0.8) calc(var(--u) * 1.2);
+        line-height: 1.2;
+        color: #fff;
+        background: linear-gradient(90deg, var(--glass) 70%, rgba(11, 20, 51, 0));
+        border-left: calc(var(--u) * 0.4) solid var(--gilt);
+      }
+      #mission-title {
+        font-size: calc(var(--u) * 1.7);
+        color: var(--gilt-light);
+      }
+      #mission-objective {
+        font-size: calc(var(--u) * 1.75);
+        font-weight: 400;
+      }
+      #mission-timer {
+        font-size: calc(var(--u) * 4);
+        line-height: 1.05;
+        font-variant-numeric: tabular-nums;
+      }
+      /* TUTORIAL: the street stopped, the picture in a wider frame, and what to do underneath. */
+      #brief {
+        position: fixed;
+        inset: 0;
+        z-index: 3;
+        pointer-events: none;
+        user-select: none;
+      }
+      body:has(#menu:not([hidden])) #brief {
+        visibility: hidden;
+      }
+      #brief::before,
+      #brief::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 9%;
+        background: #000;
+        animation: frame 0.35s ease-out;
+      }
+      #brief::before {
+        top: 0;
+      }
+      #brief::after {
+        bottom: 0;
+      }
+      @keyframes frame {
+        from {
+          height: 0;
+        }
+      }
+      #brief-card {
+        position: absolute;
+        left: 50%;
+        bottom: 11%;
+        width: max-content;
+        max-width: min(88vw, calc(var(--u) * 84));
+        padding: calc(var(--u) * 1.1) calc(var(--u) * 2.4);
+        transform: translateX(-50%);
+        border-left: calc(var(--u) * 0.5) solid var(--gilt);
+        color: #fff;
+        background: rgb(9 18 48 / 94%);
+        line-height: 1.25;
+      }
+      #brief-title {
+        font-size: calc(var(--u) * 1.8);
+        color: var(--gilt-light);
+      }
+      #brief-head {
+        font-size: calc(var(--u) * 4.6);
+        font-weight: 700;
+        line-height: 1.15;
+      }
+      #brief-text {
+        margin-top: calc(var(--u) * 0.6);
+        font-size: calc(var(--u) * 2.6);
+      }
+      #brief-go {
+        margin-top: calc(var(--u) * 0.8);
+        font-size: calc(var(--u) * 2);
+        color: var(--gilt-light);
+      }
+      #brief .key {
+        display: inline-block;
+        margin-right: 0.35em;
+        padding: 0 0.4em;
+        border-radius: 0;
+        font-weight: 600;
+        line-height: 1.25;
+        color: var(--navy);
+        background: #fff;
+      }
+      /* The tutorial: what to press, larger than a brief. */
+      #mission.part #mission-objective {
+        margin-top: calc(var(--u) * 0.5);
+        font-size: calc(var(--u) * 2.3);
+      }
+      #mission-objective .key {
+        display: inline-block;
+        margin-right: 0.35em;
+        line-height: 1.1;
+        font-weight: 600;
+      }
+      #mission.done {
+        border-left-color: #7fe0a0;
+      }
+      #mission-aside {
+        margin-top: calc(var(--u) * 0.4);
+        font-size: calc(var(--u) * 1.6);
+        color: var(--gilt-light);
+      }
+      #mission-aside:empty,
+      #mission-title:empty,
+      #mission-objective:empty,
+      #mission-timer:empty {
+        display: none;
+      }
+      #mission-timer.low {
+        color: #ff8d86;
+      }
+      #mission-drop {
+        display: flex;
+        align-items: center;
+        gap: 0.5em;
+        font-size: calc(var(--u) * 1.9);
+        color: #8fe9ff;
+      }
+      #mission-arrow {
+        width: 1.2em;
+        height: 1.2em;
+        overflow: visible;
+      }
+      #mission-arrow path {
+        fill: #8fe9ff;
+        stroke: var(--navy);
+        stroke-width: 2;
+        paint-order: stroke;
+      }
+
+      /* The figures. */
+      #hud {
+        top: calc(var(--u) * 2.2);
+        right: calc(var(--u) * 2.6);
+        min-width: calc(var(--u) * 26);
+        max-width: calc(var(--u) * 37);
+        display: grid;
+        color: #fff;
+        background: var(--glass);
+        border-top: calc(var(--u) * 0.4) solid var(--news);
+        border-bottom: 2px solid var(--gilt);
+        line-height: 1.1;
+        font-variant-numeric: tabular-nums;
+      }
+      #hud .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: calc(var(--u) * 1.2);
+        padding: calc(var(--u) * 0.55) calc(var(--u) * 1.3);
+        font-size: calc(var(--u) * 1.8);
+        font-weight: 400;
+      }
+      #hud .row + .row {
+        border-top: 1px solid rgba(255, 255, 255, 0.14);
+      }
+      #hud-score {
+        font-size: calc(var(--u) * 3.6);
+        font-weight: 600;
+      }
+      #hud-phones-slot {
+        font-weight: 600;
+        font-size: 1.15em;
+      }
+      #hud-phones-slot.none {
+        opacity: 0.55;
+      }
+      #hud-stars {
+        display: flex;
+        gap: calc(var(--u) * 0.4);
+      }
+      .star {
+        width: calc(var(--u) * 1.5);
+        height: calc(var(--u) * 1.5);
+        background: rgba(255, 255, 255, 0.18);
+      }
+      .star.lit {
+        background: var(--news);
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5);
+      }
+      #hud-stars.lost {
+        animation: blink 0.9s steps(2) infinite;
+      }
+      /* VERSUS: who has how many, in the place the money has otherwise; and names over the others. */
+      #board {
+        top: calc(var(--u) * 2.2);
+        right: calc(var(--u) * 2.6);
+        min-width: calc(var(--u) * 26);
+        color: #fff;
+        background: var(--glass);
+        border-top: calc(var(--u) * 0.4) solid var(--news);
+        border-bottom: 2px solid var(--gilt);
+        font-size: calc(var(--u) * 2);
+        line-height: 1.1;
+        font-variant-numeric: tabular-nums;
+      }
+      body:has(#board:not([hidden])) #hud {
+        display: none;
+      }
+      #board .row {
+        display: grid;
+        grid-template-columns: calc(var(--u) * 1.4) 1fr auto calc(var(--u) * 4);
+        align-items: center;
+        gap: calc(var(--u) * 0.9);
+        padding: calc(var(--u) * 0.55) calc(var(--u) * 1.2);
+      }
+      #board .you {
+        background: rgba(255, 255, 255, 0.16);
+        font-weight: 600;
+      }
+      #board .out {
+        opacity: 0.55;
+      }
+      #board i {
+        width: calc(var(--u) * 1.3);
+        height: calc(var(--u) * 1.3);
+        border-radius: 50%;
+      }
+      #board .fate {
+        color: #ff8d86;
+        font-size: calc(var(--u) * 1.6);
+      }
+      #board .phones {
+        text-align: right;
+        font-size: calc(var(--u) * 2.6);
+      }
+      #names {
+        inset: 0;
+        z-index: 1;
+      }
+      #names span {
+        position: absolute;
+        left: 0;
+        top: 0;
+        font-size: calc(var(--u) * 1.9);
+        font-weight: 600;
+        text-shadow: 0 0 3px #000, 0 1px 2px #000;
+        white-space: nowrap;
+      }
+      /* D-045: a stunt that would take something, and somebody who cannot be hit just now. */
+      #names .stake {
+        padding: 0 calc(var(--u) * 0.7);
+        font-size: calc(var(--u) * 2.8);
+        color: var(--navy) !important;
+        text-shadow: none;
+        background: var(--gilt-light);
+      }
+      #names .safe {
+        opacity: 0.4;
+      }
+      /* FB-1225-4: condition by itself, over the radar. */
+      #health {
+        left: calc(var(--u) * 2.4);
+        bottom: calc(var(--u) * 27.8);
+        width: calc(var(--u) * 21);
+        box-sizing: border-box;
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: center;
+        column-gap: calc(var(--u) * 1);
+        row-gap: calc(var(--u) * 0.35);
+        padding: calc(var(--u) * 0.7) calc(var(--u) * 1.1) calc(var(--u) * 0.9);
+        line-height: 1;
+        color: #fff;
+        background: var(--glass);
+        border-bottom: 2px solid var(--gilt);
+        --condition: #4fd07c;
+        transition: opacity 0.4s;
+      }
+      #health svg {
+        grid-row: 1 / 3;
+        width: calc(var(--u) * 3.4);
+        height: calc(var(--u) * 3.4);
+        fill: var(--condition);
+      }
+      #hud-condition {
+        font-size: calc(var(--u) * 1.8);
+        font-weight: 600;
+      }
+      #health .bar {
+        position: relative;
+        height: calc(var(--u) * 1.5);
+      }
+      /* Quarters: the words change at them, or near enough. */
+      #health .bar::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, transparent calc(100% - 2px), var(--navy) 0) 0 0 / 25% 100%;
+      }
+      #hud-condition-bar {
+        background: var(--condition) !important;
+        transition: width 0.3s;
+      }
+      #health.low {
+        --condition: #f5b83d;
+      }
+      #health.critical {
+        --condition: #ff5a4f;
+      }
+      /* FB-1211-2: every hit flashes the edges red, and Condition comes up large for a moment. */
+      #hud-hit {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0;
+        box-shadow: inset 0 0 calc(var(--u) * 14) calc(var(--u) * 3) rgba(196, 30, 36, 0.75);
+      }
+      #hud-hit.on {
+        animation: hit-flash 0.55s ease-out;
+      }
+      @keyframes hit-flash {
+        from {
+          opacity: 1;
+        }
+        to {
+          opacity: 0;
+        }
+      }
+      #health.critical svg {
+        animation: blink 0.9s steps(2) infinite;
+      }
+      #health.pop {
+        animation: condition-pop 1.4s ease-out;
+        transform-origin: left bottom;
+      }
+      @keyframes condition-pop {
+        0% {
+          transform: scale(1.3);
+          background: var(--news);
+        }
+        60% {
+          transform: scale(1.3);
+          background: var(--news);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+      /* Under 25: the edges of the picture dim, slightly and slowly. */
+      #hud.critical::after {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        box-shadow: inset 0 0 calc(var(--u) * 16) calc(var(--u) * 2) rgba(10, 8, 20, 0.5);
+        animation: edge-dim 3.2s ease-in-out infinite alternate;
+      }
+      @keyframes edge-dim {
+        from {
+          opacity: 0.7;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+      #hud-interest {
+        margin-left: auto;
+        font-weight: 600;
+      }
+      #hud-status {
+        padding: calc(var(--u) * 0.4) calc(var(--u) * 1.3);
+        font-size: calc(var(--u) * 1.7);
+        text-align: right;
+        color: #fff;
+        background: var(--news);
+      }
+      #hud-status:empty {
+        display: none;
+      }
+      #hud-status.calm {
+        color: var(--navy);
+        background: #8fe9ff;
+      }
+      #hud-combo {
+        font-weight: 600;
+        color: var(--gilt-light);
+      }
+      #hud-combo-row .bar {
+        flex: 1;
+        max-width: calc(var(--u) * 10);
+      }
+      #hud-combo-bar {
+        margin-left: auto;
+        background: var(--gilt-light) !important;
+      }
+      #hud-goal .bar {
+        flex: 1;
+        max-width: calc(var(--u) * 8);
+      }
+      #hud-goal .bar > div {
+        background: var(--gilt-light);
+      }
+      #hud-goal-arrow {
+        display: none;
+        width: 1.4em;
+        height: 1.4em;
+        overflow: visible;
+      }
+      #hud-goal-arrow path {
+        fill: var(--navy);
+      }
+      #hud-goal.ready {
+        font-weight: 600;
+        color: var(--navy);
+        background: var(--gilt-light);
+      }
+      #hud-goal.ready .bar {
+        display: none;
+      }
+      #hud-goal.ready #hud-goal-arrow {
+        display: block;
+      }
+      #hud-pips {
+        padding: calc(var(--u) * 0.5) calc(var(--u) * 1.3);
+        font-size: calc(var(--u) * 1.5);
+        font-weight: 400;
+        line-height: 1.3;
+        text-align: right;
+        white-space: pre;
+        color: var(--gilt-light);
+      }
+      #hud-pips:empty {
+        display: none;
+      }
+      #hud-vapes {
+        color: #b8f04a;
+      }
+      /* FB-1225-4: what is held, the older in the large place. The key is on the one X would use. */
+      #items {
+        top: calc(var(--u) * 7);
+        left: calc(var(--u) * 2.6);
+        display: grid;
+        grid-template-columns: auto auto;
+        align-items: end;
+        gap: calc(var(--u) * 0.7);
+        transition: opacity 0.4s;
+      }
+      .held {
+        position: relative;
+        width: calc(var(--u) * 11);
+        height: calc(var(--u) * 11);
+        box-sizing: border-box;
+        background: radial-gradient(circle at 50% 42%, rgba(58, 78, 142, 0.5), rgba(11, 20, 51, 0.5) 72%);
+        border: 2px solid rgba(255, 255, 255, 0.4);
+      }
+      .held.full {
+        background: radial-gradient(circle at 50% 42%, #4a62a8, var(--navy) 78%);
+        border-color: var(--gilt);
+      }
+      #item-now.full {
+        border-width: calc(var(--u) * 0.35);
+      }
+      #item-next {
+        width: calc(var(--u) * 7);
+        height: calc(var(--u) * 7);
+      }
+      .held img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      .held .key {
+        position: absolute;
+        right: calc(var(--u) * -0.5);
+        bottom: calc(var(--u) * -0.5);
+        font-size: calc(var(--u) * 2);
+        line-height: 1;
+        font-weight: 600;
+      }
+      .held.idle img {
+        opacity: 0.45;
+      }
+      .held:not(.ready) .key {
+        display: none;
+      }
+      #item-name {
+        grid-column: 1 / 3;
+        justify-self: start;
+        padding: calc(var(--u) * 0.45) calc(var(--u) * 0.9);
+        font-size: calc(var(--u) * 1.7);
+        line-height: 1;
+        color: #fff;
+        background: var(--glass);
+      }
+      #item-name:empty {
+        display: none;
+      }
+      .held.found {
+        animation: item-found 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+      }
+      .held.up {
+        animation: item-up 0.25s ease-out;
+      }
+      @keyframes item-found {
+        from {
+          transform: scale(1.5);
+          background: var(--gilt-light);
+        }
+      }
+      @keyframes item-up {
+        from {
+          transform: translate(60%, 15%) scale(0.64);
+        }
+      }
+
+      /* About to be arrested. */
+      #hud-bust {
+        left: 50%;
+        top: 26%;
+        transform: translateX(-50%);
+        display: grid;
+        gap: calc(var(--u) * 0.7);
+        padding: calc(var(--u) * 1) calc(var(--u) * 2);
+        font-size: calc(var(--u) * 2.6);
+        line-height: 1;
+        color: #fff;
+        background: var(--news);
+      }
+      #hud-bust .bar {
+        width: calc(var(--u) * 26);
+      }
+
+      /* Prompts. */
+      #prompt,
+      #use {
+        left: 50%;
+        bottom: calc(var(--u) * 27);
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: calc(var(--u) * 1);
+        padding: calc(var(--u) * 0.8) calc(var(--u) * 1.5);
+        font-size: calc(var(--u) * 2.5);
+        line-height: 1;
+        white-space: nowrap;
+        color: #fff;
+        background: var(--glass);
+        border: 1px solid var(--gilt);
+      }
+      /* FB-1226-8: on a wide screen what can be done stands beside the rider, never over them. */
+      @media (min-aspect-ratio: 3/2) {
+        body:not(.touch) #prompt,
+        body:not(.touch) #use {
+          left: calc(50% + var(--u) * 11);
+          transform: none;
+        }
+      }
+      #prompt {
+        border-bottom: calc(var(--u) * 0.5) solid #8fdcff;
+      }
+      #prompt[data-tier='battered'] {
+        border-bottom-color: #35e05a;
+      }
+      #prompt[data-tier='flagship'] {
+        border-bottom-color: #ffc93a;
+      }
+      #prompt.again {
+        color: var(--navy);
+        background: var(--gilt-light);
+      }
+      .key {
+        padding: 0.16em 0.42em;
+        color: var(--navy);
+        background: #fff;
+        font-size: 0.8em;
+      }
+      #use .bar {
+        width: calc(var(--u) * 10);
+      }
+      #use.blocked {
+        background: var(--news);
+        border-color: #fff;
+      }
+      #use.blocked .key,
+      #use.blocked .bar {
+        display: none;
+      }
+
+      /* A short caption: what that was worth. */
+      #toast {
+        left: 50%;
+        top: 17%;
+        transform: translateX(-50%);
+        display: flex;
+        padding: calc(var(--u) * 0.9) calc(var(--u) * 2);
+        font-size: calc(var(--u) * 2.7);
+        line-height: 1.15;
+        /* A long one takes a second line, clear of what is in either corner. */
+        width: max-content;
+        max-width: calc(100vw - var(--u) * 72);
+        box-sizing: border-box;
+        color: var(--navy);
+        background: #fff;
+        border-left: calc(var(--u) * 1) solid var(--navy);
+        opacity: 0;
+        transition: opacity 0.25s;
+      }
+      #toast.show {
+        opacity: 1;
+        transition: none;
+        animation: wipe 0.22s ease-out;
+      }
+      /* FB-1211-12: the phone's name and value over where it was taken. */
+      #snatch-pop {
+        pointer-events: none;
+        padding: calc(var(--u) * 0.5) calc(var(--u) * 1.2);
+        font-size: calc(var(--u) * 2.4);
+        line-height: 1;
+        white-space: nowrap;
+        color: var(--navy);
+        background: #fff;
+        border-bottom: calc(var(--u) * 0.6) solid var(--tier, var(--gilt));
+        transform-origin: 50% 100%;
+      }
+      /* D-045: phones out of somebody's bag. */
+      #snatch-pop.big {
+        font-size: calc(var(--u) * 6);
+        font-weight: 600;
+      }
+      #toast.good {
+        border-left-color: var(--gilt);
+      }
+      #toast.bad {
+        border-left-color: var(--news);
+      }
+
+      /* Subtitles: black box, a colour for each speaker. */
+      #radio {
+        left: 50%;
+        bottom: calc(var(--u) * 7);
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: min(calc(var(--u) * 62), 100vw - var(--u) * 52);
+        font-size: calc(var(--u) * 2.05);
+        font-weight: 400;
+        line-height: 1.5;
+        text-align: center;
+        opacity: 0;
+        transition: opacity 0.2s;
+      }
+      #radio.show {
+        opacity: 1;
+      }
+      #radio span,
+      #radio b {
+        padding: 0.12em 0.4em;
+        background: rgba(0, 0, 0, 0.88);
+        -webkit-box-decoration-break: clone;
+        box-decoration-break: clone;
+      }
+      #radio b {
+        font-weight: 600;
+      }
+      #radio,
+      #radio.street {
+        color: #fff;
+      }
+      #radio.patrol {
+        color: #ffff3d;
+      }
+      #radio.works {
+        color: #6dffff;
+      }
+      #radio.advice {
+        color: #fff;
+      }
+      #radio.online {
+        color: #6dff6d;
+      }
+
+      /* Lower third. */
+      #third {
+        left: calc(var(--u) * 27);
+        right: calc(var(--u) * 17);
+        bottom: calc(var(--u) * 7);
+        max-width: calc(var(--u) * 92);
+        opacity: 0;
+        transition: opacity 0.35s;
+      }
+      #third.show {
+        opacity: 1;
+      }
+      #third.show > div {
+        animation: wipe 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      #third-head {
+        display: table;
+        max-width: 100%;
+        padding: calc(var(--u) * 0.8) calc(var(--u) * 1.8);
+        font-size: calc(var(--u) * 3);
+        line-height: 1.1;
+        color: #fff;
+        background: var(--news);
+      }
+      #third-sub {
+        display: table;
+        max-width: 100%;
+        padding: calc(var(--u) * 0.7) calc(var(--u) * 1.8);
+        font-size: calc(var(--u) * 2.1);
+        font-weight: 400;
+        line-height: 1.2;
+        color: var(--navy);
+        background: #fff;
+      }
+
+      /* Ticker. */
+      #ticker {
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: calc(var(--u) * 4);
+        display: flex;
+        align-items: stretch;
+        overflow: hidden;
+        font-size: calc(var(--u) * 1.9);
+        color: #fff;
+        background: var(--navy);
+        border-top: 2px solid var(--gilt);
+      }
+      #ticker > b {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        place-items: center;
+        min-width: calc(var(--u) * 11);
+        padding: 0 calc(var(--u) * 1.2);
+        background: var(--news);
+      }
+      #ticker-run {
+        position: relative;
+        flex: 1;
+        overflow: hidden;
+      }
+      #ticker-text {
+        position: absolute;
+        top: 50%;
+        left: 0;
+        white-space: nowrap;
+        font-weight: 400;
+        will-change: transform;
+      }
+      #ticker-text i {
+        display: inline-block;
+        width: 0.55em;
+        height: 0.55em;
+        margin: 0 1.2em;
+        background: var(--gilt);
+      }
+
+      /* Instruments. */
+      #speedo {
+        right: calc(var(--u) * 2.6);
+        bottom: calc(var(--u) * 4.8 + 20px);
+        display: flex;
+        align-items: baseline;
+        gap: 0.35em;
+        padding: calc(var(--u) * 0.5) calc(var(--u) * 1.2);
+        line-height: 1;
+        font-size: calc(var(--u) * 1.8);
+        font-weight: 400;
+        color: #fff;
+        background: var(--glass);
+        border-bottom: 2px solid var(--gilt);
+      }
+      #speedo-value {
+        min-width: 1.2em;
+        text-align: right;
+        font-size: calc(var(--u) * 4.4);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      #minimap {
+        left: calc(var(--u) * 2.4);
+        bottom: calc(var(--u) * 5.8);
+        width: calc(var(--u) * 21);
+        height: calc(var(--u) * 21);
+      }
+      #boost {
+        left: calc(var(--u) * 2.4);
+        bottom: calc(var(--u) * 34.4);
+        display: flex;
+        align-items: center;
+        gap: calc(var(--u) * 0.8);
+        padding: calc(var(--u) * 0.5) calc(var(--u) * 1);
+        font-size: calc(var(--u) * 1.5);
+        line-height: 1;
+        color: #aab2cc;
+        background: var(--glass);
+      }
+      #boost .bar {
+        width: calc(var(--u) * 12);
+      }
+      #boost .bar > div {
+        background: #77809c;
+      }
+      #boost.ready {
+        color: #fff;
+      }
+      #boost.ready .bar > div {
+        background: #8fe9ff;
+      }
+      #boost.on .bar > div {
+        background: var(--news);
+      }
+
+      /* Pictures lost. */
+      #fade {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: calc(var(--u) * 1);
+        font-size: calc(var(--u) * 2.4);
+        color: #fff;
+        background: var(--navy);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.18s;
+      }
+      #fade small {
+        font-size: 0.8em;
+        font-weight: 400;
+        color: var(--gilt-light);
+      }
+      #fade.show {
+        opacity: 1;
+      }
+
+      /* --- a news special ----------------------------------------------------------------------- */
+      #busted {
+        position: fixed;
+        inset: 0;
+        z-index: 3;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        padding-bottom: 12vh;
+        background: linear-gradient(0deg, rgba(120, 8, 16, 0.94), rgba(120, 8, 16, 0.5) 55%, rgba(11, 20, 51, 0.5));
+      }
+      #busted > * {
+        margin: 0 0 0 7vw;
+        align-self: flex-start;
+        animation: wipe 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+      }
+      #busted-tag {
+        padding: calc(var(--u) * 0.8) calc(var(--u) * 1.8);
+        font-size: calc(var(--u) * 2.8);
+        color: #fff;
+        background: var(--news);
+      }
+      #busted h1 {
+        max-width: 86vw;
+        padding: calc(var(--u) * 1) calc(var(--u) * 2.2) calc(var(--u) * 1.4);
+        font-size: min(9vw, 15vh);
+        line-height: 1;
+        color: var(--navy);
+        background: #fff;
+        animation-delay: 0.12s;
+      }
+      #busted-detail {
+        padding: calc(var(--u) * 1) calc(var(--u) * 2.2);
+        font-size: calc(var(--u) * 2.6);
+        font-weight: 400;
+        color: #fff;
+        background: var(--navy);
+        border-bottom: 3px solid var(--gilt);
+        animation-delay: 0.24s;
+      }
+
+      /* --- menus: the programme guide ----------------------------------------------------------- */
+      #menu {
+        position: fixed;
+        inset: 0;
+        z-index: 3;
+        overflow-y: auto;
+        background: linear-gradient(90deg, rgba(8, 14, 38, 0.97) 0 40%, rgba(8, 14, 38, 0.86) 64%, rgba(8, 14, 38, 0.42));
+      }
+      #menu::before {
+        content: '';
+        position: fixed;
+        inset: 0 0 auto 0;
+        height: calc(var(--u) * 0.7);
+        background: var(--news);
+      }
+      #menu .screen {
+        position: relative;
+        min-height: 100%;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: calc(var(--u) * 7) 6vw 40px max(6vw, 40px);
+      }
+      #menu .ident {
+        position: absolute;
+        top: calc(var(--u) * 2.6);
+        left: max(6vw, 40px);
+        display: flex;
+        font-size: calc(var(--u) * 2);
+        line-height: 1;
+      }
+      #menu .ident > * {
+        padding: calc(var(--u) * 0.75) calc(var(--u) * 1.1);
+      }
+      #menu .ident b {
+        color: #fff;
+        background: var(--news);
+      }
+      #menu .ident span {
+        color: var(--navy);
+        background: #fff;
+        letter-spacing: 0.04em;
+      }
+      #menu .ident i {
+        font-style: normal;
+        font-weight: 400;
+        color: #fff;
+      }
+      #menu h1 {
+        margin: 0;
+        font-size: min(6.4vw, 10vh);
+        line-height: 1;
+        color: #fff;
+      }
+      #menu .title h1 {
+        display: grid;
+        justify-items: start;
+        font-size: min(8.6vw, 11.5vh);
+        letter-spacing: -0.02em;
+      }
+      #menu .title h1 span {
+        padding: 0 0.16em 0.06em;
+        color: var(--navy);
+        background: #fff;
+      }
+      #menu .title h1 span + span {
+        color: #fff;
+        background: var(--news);
+      }
+      #menu .title h1 span {
+        line-height: 1.02;
+      }
+      /* Interlude: a strip of test colours and a promise. */
+      #menu .interlude::before {
+        content: '';
+        width: min(calc(var(--u) * 56), 88vw);
+        height: calc(var(--u) * 9);
+        margin-bottom: calc(var(--u) * 2);
+        background: linear-gradient(90deg, #fff 0 14.28%, #ffe600 0 28.57%, #00e5ff 0 42.85%, #18c34a 0 57.14%, #e33ad0 0 71.42%, #d41f26 0 85.7%, #1d3fd1 0);
+      }
+      #menu .result-win h1,
+      #menu .result-fail h1 {
+        align-self: flex-start;
+        padding: 0.1em 0.25em 0.14em;
+        color: var(--navy);
+        background: #fff;
+        border-left: 0.16em solid var(--gilt);
+      }
+      #menu .result-fail h1 {
+        border-left-color: var(--news);
+      }
+      #menu p {
+        margin: 0.5em 0 0;
+      }
+      #menu .sub {
+        margin-top: calc(var(--u) * 1.2);
+        font-size: calc(var(--u) * 2.1);
+        font-weight: 400;
+        color: var(--gilt-light);
+      }
+      #menu .body {
+        max-width: 74ch;
+        font: 400 clamp(12px, calc(var(--u) * 1.75), 17px) / 1.45 var(--plain);
+        color: #e8ecf8;
+      }
+      #menu a {
+        color: #8fe9ff;
+      }
+      #menu .items {
+        display: grid;
+        justify-items: start;
+        width: min(calc(var(--u) * 66), 88vw);
+        margin: calc(var(--u) * 2) 0 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.22);
+      }
+      #menu .item {
+        display: flex;
+        align-items: center;
+        gap: calc(var(--u) * 1.8);
+        width: 100%;
+        box-sizing: border-box;
+        padding: calc(var(--u) * 0.72) calc(var(--u) * 1.4);
+        color: #fff;
+        background: none;
+        border: 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+        font: 600 calc(var(--u) * 2.4) / 1.1 var(--display);
+        text-align: left;
+        cursor: pointer;
+        outline: none;
+      }
+      #menu .item .slot {
+        width: 3.4em;
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
+        color: var(--gilt-light);
+      }
+      #menu .item.sel {
+        color: #fff;
+        background: var(--news);
+      }
+      #menu .item.sel .slot,
+      #menu .item.sel .value {
+        color: #fff;
+      }
+      #menu .value {
+        display: flex;
+        align-items: center;
+        gap: calc(var(--u) * 1);
+        margin-left: auto;
+        font-size: 0.86em;
+        font-weight: 400;
+        color: #8fe9ff;
+      }
+      #menu .value.short {
+        color: #ff9d96;
+      }
+      #menu .value.ready {
+        font-weight: 600;
+        color: var(--gilt-light);
+      }
+      #menu .value .bar {
+        width: calc(var(--u) * 16);
+        height: calc(var(--u) * 1.1);
+      }
+      /* FB-1211-9: the shop window. The selected ride, large, over a lit floor; a small picture on each row. */
+      #menu .window {
+        display: block;
+        width: min(calc(var(--u) * 36), 70vw);
+        aspect-ratio: 3 / 2;
+        margin: calc(var(--u) * 0.6) 0 calc(var(--u) * 1.2);
+        background: radial-gradient(ellipse at 50% 78%, rgba(255, 236, 190, 0.28), rgba(255, 236, 190, 0) 62%), linear-gradient(#1c2a4a, #0d1528);
+        border: 1px solid var(--gilt);
+        object-fit: contain;
+      }
+      #menu .window.empty {
+        visibility: hidden;
+      }
+      #menu .item .thumb {
+        width: calc(var(--u) * 6);
+        height: calc(var(--u) * 4);
+        margin-right: calc(var(--u) * 1);
+        object-fit: contain;
+        flex: none;
+      }
+      #menu .item .thumb.empty {
+        visibility: hidden;
+      }
+      #use-pic {
+        width: calc(var(--u) * 7.5);
+        height: calc(var(--u) * 5);
+        margin-right: calc(var(--u) * 0.8);
+        vertical-align: middle;
+        object-fit: contain;
+      }
+      #menu .stats {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: calc(var(--u) * 0.6) calc(var(--u) * 1.6);
+        align-items: center;
+        width: min(calc(var(--u) * 52), 84vw);
+        min-height: calc(var(--u) * 9.6);
+        margin-top: calc(var(--u) * 1.6);
+        font-size: calc(var(--u) * 1.7);
+        font-weight: 400;
+        color: #fff;
+      }
+      #menu .stats .bar {
+        position: relative;
+        height: calc(var(--u) * 1.4);
+      }
+      #menu .stats .bar > div {
+        background: var(--gilt-light);
+      }
+      /* What you ride now, for comparison. */
+      #menu .stats .bar > i {
+        position: absolute;
+        top: -25%;
+        width: calc(var(--u) * 0.35);
+        height: 150%;
+        background: var(--news);
+      }
+      /* FB-1226-2: How to play, in pictures. */
+      #menu .help {
+        justify-content: flex-start;
+        padding-top: calc(var(--u) * 8.5);
+      }
+      #menu .howto strong {
+        font-weight: 600;
+      }
+      #menu .caption {
+        display: flex;
+        align-items: center;
+        gap: 0.5em;
+        margin-top: calc(var(--u) * 1.6);
+        color: var(--gilt-light);
+        font-size: max(12px, calc(var(--u) * 2));
+        font-weight: 400;
+      }
+      #menu .help h1 {
+        font-size: calc(var(--u) * 5.4);
+      }
+      #menu .help .items {
+        margin-top: calc(var(--u) * 2);
+      }
+      #menu .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: calc(var(--u) * 0.5);
+        margin: calc(var(--u) * 1.6) 0;
+      }
+      #menu .tabs button {
+        padding: calc(var(--u) * 0.6) calc(var(--u) * 1.4);
+        color: #fff;
+        background: rgba(255, 255, 255, 0.12);
+        border: 0;
+        font: 600 max(12px, calc(var(--u) * 2)) / 1.2 var(--display);
+        cursor: pointer;
+      }
+      #menu .tabs .on {
+        color: var(--navy);
+        background: #fff;
+      }
+      #menu .tabs .turn {
+        color: var(--gilt-light);
+        background: none;
+      }
+      #menu .tabs .turn:disabled {
+        opacity: 0.25;
+        cursor: default;
+      }
+      #menu .howto {
+        width: min(calc(var(--u) * 132), 88vw);
+      }
+      #menu .cards {
+        display: grid;
+        grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+        gap: calc(var(--u) * 1.8);
+      }
+      #menu .cards.small {
+        margin-top: calc(var(--u) * 0.9);
+      }
+      #menu .card .pic {
+        position: relative;
+        aspect-ratio: 16 / 10;
+        overflow: hidden;
+        background: radial-gradient(ellipse at 50% 78%, rgba(255, 236, 190, 0.28), rgba(255, 236, 190, 0) 62%), linear-gradient(#1c2a4a, #0d1528);
+        border-bottom: calc(var(--u) * 0.35) solid var(--gilt);
+      }
+      #menu .card img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      #menu .small .pic {
+        aspect-ratio: 2 / 1;
+      }
+      #menu .small img {
+        object-fit: contain;
+      }
+      #menu .card .no {
+        position: absolute;
+        top: 0;
+        left: 0;
+        padding: 0.12em 0.5em;
+        color: #fff;
+        background: var(--news);
+        font-size: calc(var(--u) * 2.6);
+      }
+      #menu .card .head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.2em 0.6em;
+        margin-top: calc(var(--u) * 0.9);
+        color: #fff;
+        font-size: max(13px, calc(var(--u) * 2.3));
+        line-height: 1.2;
+      }
+      #menu .small .head {
+        font-size: max(12px, calc(var(--u) * 1.9));
+      }
+      #menu .card .keys {
+        display: flex;
+        align-items: center;
+        gap: 0.25em;
+      }
+      #menu .keycap {
+        padding: 0.16em 0.42em;
+        color: var(--navy);
+        background: #fff;
+        font-size: 0.8em;
+        font-weight: 600;
+      }
+      #menu .card em {
+        color: var(--gilt-light);
+        font-size: 0.78em;
+        font-style: normal;
+        font-weight: 400;
+      }
+      #menu .card p {
+        margin: 0.2em 0 0;
+        color: #dfe5f6;
+        font: 400 max(12px, calc(var(--u) * 1.8)) / 1.3 var(--plain);
+      }
+      #menu .signs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: calc(var(--u) * 1) calc(var(--u) * 4);
+        margin-top: calc(var(--u) * 2.2);
+      }
+      #menu .sign {
+        display: flex;
+        align-items: center;
+        gap: calc(var(--u) * 1.1);
+        color: #fff;
+        font-size: max(12px, calc(var(--u) * 2.1));
+        line-height: 1.15;
+      }
+      #menu .sign small {
+        display: block;
+        color: #c3cbe2;
+        font: 400 max(11px, calc(var(--u) * 1.6)) / 1.3 var(--plain);
+      }
+      #menu .howto svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        font-family: var(--display);
+      }
+      #menu .mark {
+        flex: none;
+        width: calc(var(--u) * 4.4);
+        height: calc(var(--u) * 5);
+      }
+      #menu .wide .drawing {
+        width: min(100%, calc(var(--u) * 100), 96vh);
+      }
+      #menu .beside {
+        display: flex;
+        align-items: center;
+        gap: calc(var(--u) * 5);
+      }
+      #menu .beside .drawing {
+        flex: none;
+        width: min(calc(var(--u) * 46), 36vw);
+      }
+      #menu .beside .signs {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(calc(var(--u) * 21), 1fr));
+        flex: 1;
+        gap: calc(var(--u) * 1.5) calc(var(--u) * 2);
+        margin: 0;
+      }
+      @media (max-width: 620px) {
+        #menu .cards {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        #menu .beside {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        #menu .beside .drawing {
+          align-self: center;
+          width: 60vw;
+        }
+      }
+      #menu .hintline {
+        min-height: 2.6em;
+        max-width: 64ch;
+        margin-top: calc(var(--u) * 1.3);
+        font: 400 clamp(12px, calc(var(--u) * 1.85), 18px) / 1.35 var(--plain);
+        color: #fff;
+      }
+      #menu .footer {
+        max-width: 110ch;
+        font: 400 clamp(11px, calc(var(--u) * 1.4), 14px) / 1.4 var(--plain);
+        color: #aab2cc;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #opening.show,
+        #toast.show,
+        #third.show > div,
+        #busted > *,
+        .held.found,
+        .held.up,
+        #health.pop,
+        #health.critical svg,
+        #hud.critical::after {
+          animation: none;
+        }
+      }
+      @media (max-aspect-ratio: 3/2) {
+        #toast {
+          top: calc(var(--u) * 27);
+          max-width: 94vw;
+        }
+        #hud-bust {
+          top: calc(var(--u) * 34);
+        }
+        #third-head {
+          font-size: calc(var(--u) * 2.3);
+        }
+        #third-sub {
+          font-size: calc(var(--u) * 1.8);
+        }
+      }
+      /* Too narrow or too short for one under another: what is on goes beside what is held, and stays clear of the caption. */
+      @media (max-aspect-ratio: 3/2), (max-height: 520px) {
+        #mission {
+          top: calc(var(--u) * 7);
+          left: calc(var(--u) * 24);
+          max-width: min(calc(var(--u) * 42), calc(100vw - var(--u) * 66));
+        }
+      }
+      @media (min-aspect-ratio: 3/2) and (max-height: 520px) {
+        #mission {
+          max-width: calc(var(--u) * 22);
+        }
+        #toast {
+          left: calc(50% + var(--u) * 10);
+          font-size: calc(var(--u) * 2.2);
+        }
+      }
+      /* Narrow or short windows: the commentary gives way to the instruments. */
+      @media (max-aspect-ratio: 5/4) {
+        #third,
+        #radio {
+          left: calc(var(--u) * 25);
+          right: calc(var(--u) * 16.5);
+          bottom: calc(var(--u) * 8);
+        }
+        #radio {
+          transform: none;
+          width: auto;
+          max-width: none;
+          font-size: calc(var(--u) * 1.8);
+        }
+        #prompt,
+        #use {
+          bottom: calc(var(--u) * 43);
+        }
+      }
+      /* --- MOBILE (D-053): thumbs, and the same coverage on an upright screen --------------------- */
+      body.touch {
+        --u: clamp(6.6px, 1.75vmin, 11px);
+        --top: calc(env(safe-area-inset-top, 0px) + 8px);
+        --foot: calc(env(safe-area-inset-bottom, 0px) + 18px);
+        --left: calc(env(safe-area-inset-left, 0px) + 12px);
+        --right: calc(env(safe-area-inset-right, 0px) + 12px);
+        position: fixed;
+        inset: 0;
+        overscroll-behavior: none;
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      body.touch #game {
+        height: 100%;
+      }
+      #touch {
+        position: fixed;
+        inset: 0;
+        z-index: 2;
+        pointer-events: none;
+        visibility: hidden;
+      }
+      #touch.on {
+        visibility: visible;
+      }
+      #touch > * {
+        pointer-events: auto;
+        touch-action: none;
+      }
+      /* D-055: anywhere there is no button is for steering, and nothing is drawn there. */
+      #touch-steer {
+        position: absolute;
+        inset: 0;
+      }
+      /*
+       * What the rider does is on one side (`act`: the left, D-058) and what the rider holds on the other (`gear`), `--x` in from
+       * that edge and `--y` up; `acts-right` (Settings) changes them round. Seen through, as the street goes on behind them.
+       */
+      #touch .act,
+      body.touch #use:not(.blocked) {
+        left: calc(var(--left) + var(--x));
+        right: auto;
+        bottom: calc(var(--foot) + var(--y));
+      }
+      #touch .gear,
+      body.touch #items {
+        left: auto;
+        right: calc(var(--right) + var(--x));
+        bottom: calc(var(--foot) + var(--y));
+      }
+      body.touch.acts-right #touch .act,
+      body.touch.acts-right #use:not(.blocked) {
+        left: auto;
+        right: calc(var(--right) + var(--x));
+      }
+      body.touch.acts-right #touch .gear,
+      body.touch.acts-right #items {
+        left: calc(var(--left) + var(--x));
+        right: auto;
+      }
+      #touch svg path,
+      #touch svg circle {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #touch button {
+        --size: 78px;
+        position: absolute;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        width: var(--size);
+        height: var(--size);
+        padding: 0;
+        border: 1.5px solid rgba(255, 255, 255, 0.6);
+        border-radius: 50%;
+        color: #fff;
+        background: rgba(11, 20, 51, 0.24);
+        font: 600 14px / 1 var(--display);
+        text-shadow: 0 0 3px rgba(11, 20, 51, 0.9), 0 1px 2px rgba(11, 20, 51, 0.9);
+      }
+      #touch button svg {
+        width: 26px;
+        height: 26px;
+        filter: drop-shadow(0 0 2px rgba(11, 20, 51, 0.8));
+      }
+      #touch button.down {
+        color: var(--navy);
+        background: rgba(255, 255, 255, 0.85);
+        text-shadow: none;
+      }
+      #touch button.down svg {
+        filter: none;
+      }
+      #touch #touch-take {
+        --size: 104px;
+        --x: 0px;
+        --y: 0px;
+        font-size: 18px;
+      }
+      #touch #touch-take svg {
+        width: 34px;
+        height: 34px;
+      }
+      #touch #touch-take.reach {
+        color: var(--navy);
+        background: rgba(240, 214, 138, 0.88);
+        border: 3px solid #fff;
+        text-shadow: none;
+      }
+      #touch #touch-take.reach svg {
+        filter: none;
+      }
+      #touch #touch-stunt {
+        --x: 116px;
+        --y: 0px;
+      }
+      #touch #touch-boost {
+        --x: 6px;
+        --y: 116px;
+        border-color: rgba(255, 255, 255, 0.28);
+      }
+      /* How much there is, round its edge. */
+      #touch #touch-boost .ring {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: calc(100% + 5px);
+        height: calc(100% + 5px);
+        transform: translate(-50%, -50%) rotate(-90deg);
+        filter: none;
+      }
+      #touch #touch-boost .ring circle {
+        stroke: #8fe9ff;
+        stroke-width: 3;
+        stroke-linecap: butt;
+        stroke-dasharray: var(--charge, 100) 100;
+      }
+      #touch #touch-boost.on {
+        background: rgba(33, 122, 156, 0.6);
+      }
+      #touch #touch-boost.empty > :not(.ring),
+      #touch #touch-boost.empty {
+        color: rgba(255, 255, 255, 0.55);
+      }
+      #touch #touch-pause {
+        right: var(--right);
+        top: var(--top);
+        --size: 44px;
+        border: 0;
+        background: rgba(11, 20, 51, 0.34);
+      }
+      #touch #touch-throw {
+        --x: 0px;
+        --y: 0px;
+        --size: 84px;
+      }
+      #touch #touch-vape {
+        --x: 96px;
+        --y: 0px;
+        --size: 66px;
+      }
+      #touch #touch-stuck,
+      #touch #touch-result {
+        left: 50%;
+        right: auto;
+        width: max-content;
+        height: 48px;
+        padding: 0 20px;
+        border-radius: 0;
+        transform: translateX(-50%);
+        bottom: calc(var(--foot) + 260px);
+        color: var(--navy);
+        background: var(--gilt-light);
+        font-size: 17px;
+        text-shadow: none;
+      }
+      #touch #touch-stuck {
+        bottom: calc(var(--foot) + 204px);
+      }
+      #touch.watching > :not(#touch-result):not(#touch-pause) {
+        display: none;
+      }
+      /* What the buttons say already, and what an upright screen has no room for. */
+      body.touch #channel-live,
+      body.touch #channel-name,
+      body.touch #prompt,
+      body.touch #boost,
+      body.touch #speedo,
+      body.touch #ticker,
+      body.touch #third,
+      body.touch #item-name,
+      body.touch #hud-vapes,
+      body.touch .held .key,
+      body.touch #use .key {
+        display: none;
+      }
+      body.touch #channel {
+        top: var(--top);
+        left: var(--left);
+        height: 30px;
+        font-size: 14px;
+      }
+      body.touch #channel > :not(#channel-live, #channel-name) {
+        display: flex;
+        align-items: center;
+        padding: 0 8px;
+      }
+      body.touch #hud {
+        top: calc(var(--top) + 52px);
+        right: var(--right);
+        min-width: 150px;
+        max-width: calc(100vw - 160px);
+      }
+      body.touch #board {
+        top: calc(var(--top) + 52px);
+        left: var(--left);
+        right: var(--right);
+        max-width: 480px;
+        margin: 0 auto;
+        min-width: 0;
+        display: grid;
+        grid-template-columns: repeat(var(--riders, 4), 1fr);
+        font-size: 12px;
+      }
+      body.touch #board .row {
+        grid-template-columns: 8px 1fr auto;
+        gap: 5px;
+        padding: 7px 7px;
+      }
+      body.touch #board .row + .row {
+        border-left: 1px solid rgba(255, 255, 255, 0.18);
+      }
+      body.touch #board i {
+        width: 8px;
+        height: 8px;
+      }
+      body.touch #board .who {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      body.touch #board .fate {
+        display: none;
+      }
+      body.touch #board .phones {
+        font-size: 18px;
+      }
+      body.touch #board .out .who {
+        text-decoration: line-through;
+      }
+      body.touch #mission {
+        top: calc(var(--top) + 52px);
+        left: var(--left);
+        max-width: 44vw;
+      }
+      body.touch #mission.part {
+        right: var(--right);
+        max-width: 420px;
+      }
+      /* In a match the clock is all it says, by the pause. */
+      body.touch:has(#board:not([hidden])) #mission {
+        top: var(--top);
+        left: auto;
+        right: calc(var(--right) + 52px);
+        height: 44px;
+        box-sizing: border-box;
+        display: grid;
+        align-items: center;
+        padding: 0 10px;
+        background: var(--glass);
+        border: 0;
+      }
+      body.touch:has(#board:not([hidden])) #mission > :not(#mission-timer) {
+        display: none;
+      }
+      body.touch #mission-timer {
+        font-size: 28px;
+      }
+      body.touch #minimap {
+        left: var(--left);
+        top: calc(var(--top) + 104px);
+        bottom: auto;
+        width: 112px;
+        height: 112px;
+      }
+      body.touch #health {
+        left: var(--left);
+        top: calc(var(--top) + 222px);
+        bottom: auto;
+        width: 112px;
+        padding: 5px 7px 7px;
+      }
+      /* Off to the side of the money, or under the tutorial's words. */
+      body.touch:has(#mission.part:not(.off)) #minimap {
+        top: calc(var(--top) + 172px);
+      }
+      body.touch:has(#mission.part:not(.off)) #health {
+        top: calc(var(--top) + 290px);
+      }
+      body.touch:has(#mission.part:not(.off)) #hud {
+        top: calc(var(--top) + 172px);
+      }
+      body.touch #items {
+        --x: 0px;
+        --y: 0px;
+        top: auto;
+        z-index: 3;
+        grid-template-columns: auto auto;
+        align-items: end;
+        gap: 8px;
+      }
+      body.touch .held.full {
+        border-radius: 50%;
+        border: 1.5px solid rgba(255, 255, 255, 0.6);
+        background: rgba(11, 20, 51, 0.24);
+      }
+      body.touch #item-now {
+        width: 92px;
+        height: 92px;
+      }
+      body.touch #item-next {
+        width: 48px;
+        height: 48px;
+      }
+      body.touch:not(.acts-right) #item-now {
+        order: 2;
+      }
+      body.touch .held:not(.full) {
+        display: none;
+      }
+      body.touch #item-now.full {
+        pointer-events: auto;
+        touch-action: none;
+      }
+      body.touch #item-now.down {
+        border-color: #fff;
+        filter: brightness(1.4);
+      }
+      /* The thing to hold is the thing that says what it does. */
+      body.touch #use {
+        bottom: calc(var(--foot) + 262px);
+        z-index: 3;
+        flex-wrap: wrap;
+        justify-content: center;
+        max-width: calc(100vw - 40px);
+        box-sizing: border-box;
+        padding: 14px 18px;
+        font-size: 18px;
+        white-space: normal;
+        text-align: center;
+        touch-action: none;
+      }
+      /* D-058: with the others, and one of them: round, in the hollow of the three, filled in, and it fills up round its edge while held. */
+      body.touch #use:not(.blocked) {
+        --size: 100px;
+        --x: 92px;
+        --y: 92px;
+        pointer-events: auto;
+        flex-flow: column;
+        align-items: center;
+        gap: 4px;
+        width: var(--size);
+        height: var(--size);
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        transform: none;
+        color: var(--navy);
+        background: radial-gradient(circle closest-side, #fff 87%, transparent 88%), conic-gradient(#12a36b calc(var(--held, 0) * 1%), var(--gilt-light) 0);
+        box-shadow: 0 3px 12px rgba(11, 20, 51, 0.45);
+        font: 600 17px / 1 var(--display);
+        animation: offered 0.28s ease-out;
+      }
+      @keyframes offered {
+        from {
+          scale: 0.5;
+          opacity: 0;
+        }
+        70% {
+          scale: 1.08;
+        }
+      }
+      body.touch #use:not(.blocked).down {
+        scale: 0.94;
+      }
+      body.touch #use:not(.blocked) > :not(.press),
+      #use.blocked .press {
+        display: none;
+      }
+      #use .press {
+        display: none;
+      }
+      body.touch #use:not(.blocked) .press {
+        display: block;
+      }
+      #use svg.press {
+        width: 32px;
+        height: 32px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #use-how {
+        font-size: 13px;
+        font-weight: 400;
+      }
+      body.touch #toast {
+        top: calc(var(--top) + 236px);
+        left: auto;
+        right: var(--right);
+        max-width: calc(100vw - 160px);
+        transform: none;
+        font-size: 17px;
+      }
+      body.touch #hud-bust {
+        top: calc(var(--top) + 300px);
+        width: max-content;
+      }
+      body.touch #radio {
+        left: var(--left);
+        right: var(--right);
+        bottom: calc(var(--foot) + 214px);
+        width: auto;
+        max-width: none;
+        padding-right: 90px;
+        text-align: left;
+        transform: none;
+        font-size: 14px;
+      }
+      body.touch #attribution {
+        right: auto;
+        left: 0;
+        bottom: 0;
+        z-index: 2;
+        font-size: 8.5px;
+      }
+      body.touch:not(:has(#menu:not([hidden]))) #attribution {
+        pointer-events: none;
+      }
+      body.touch #opening b {
+        font-size: 28px;
+      }
+      body.touch #opening span {
+        font-size: 15px;
+      }
+      body.touch #brief-card {
+        width: auto;
+        left: var(--left);
+        right: var(--right);
+        max-width: none;
+        padding: 14px 18px;
+        transform: none;
+      }
+      body.touch #brief-title,
+      body.touch #brief-go {
+        font-size: 15px;
+      }
+      body.touch #brief-head {
+        font-size: 28px;
+      }
+      body.touch #brief-text {
+        font-size: 19px;
+      }
+      /* Menus: rows a thumb can hit, and one column. */
+      body.touch #menu {
+        background: rgba(8, 14, 38, 0.86);
+        touch-action: pan-y;
+        -webkit-overflow-scrolling: touch;
+      }
+      body.touch #menu .screen {
+        padding: calc(var(--top) + 52px) 20px calc(var(--foot) + 16px);
+      }
+      body.touch #menu .ident {
+        top: var(--top);
+        left: 20px;
+        right: 20px;
+        font-size: 13px;
+      }
+      body.touch #menu .ident > :not(i) {
+        white-space: nowrap;
+      }
+      body.touch #menu .ident i {
+        line-height: 1.2;
+      }
+      body.touch #menu .items {
+        width: 100%;
+        max-width: 560px;
+      }
+      body.touch #menu .item {
+        min-height: 50px;
+        padding: 8px 14px;
+        font-size: 19px;
+      }
+      body.touch #menu h1 {
+        font-size: min(9.5vw, 46px);
+      }
+      body.touch #menu .title h1 {
+        font-size: min(14.5vw, 84px);
+      }
+      body.touch #menu .sub,
+      body.touch #menu .hintline {
+        font-size: 15px;
+      }
+      body.touch #menu .footer {
+        font-size: 13px;
+      }
+      body.touch #menu .help {
+        padding-top: calc(var(--top) + 48px);
+      }
+      body.touch #menu .tabs {
+        gap: 6px;
+      }
+      body.touch #menu .tabs .turn {
+        display: none;
+      }
+      body.touch #menu .tabs button {
+        min-height: 40px;
+        padding: 6px 11px;
+        font-size: 14px;
+      }
+      body.touch #menu .howto {
+        width: 100%;
+      }
+      body.touch #menu .cards.small {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      body.touch #menu .wide .drawing {
+        width: 100%;
+        max-width: 480px;
+      }
+      body.touch #busted h1 {
+        font-size: min(13vw, 90px);
+      }
+      body.touch #busted-tag,
+      body.touch #busted-detail {
+        max-width: 80vw;
+        font-size: 17px;
+      }
+      body.touch #opening {
+        top: calc(var(--top) + 320px);
+      }
+      body.touch #hud-interest-row > :first-child,
+      body.touch #hud-interest {
+        display: none;
+      }
+      body.touch #hud-interest-row {
+        justify-content: flex-end;
+      }
+      body.touch:has(#board:not([hidden])) #toast {
+        top: calc(var(--top) + 104px);
+      }
+      /* The smallest phones. */
+      @media (max-width: 374px) and (orientation: portrait) {
+        #touch #touch-take {
+          --size: 90px;
+        }
+        #touch #touch-stunt {
+          --size: 68px;
+          --x: 98px;
+        }
+        #touch #touch-boost {
+          --size: 68px;
+          --y: 100px;
+        }
+        body.touch #use:not(.blocked) {
+          --size: 86px;
+          --x: 80px;
+          --y: 80px;
+        }
+        #touch #touch-throw {
+          --size: 74px;
+        }
+        #touch #touch-vape {
+          --size: 58px;
+          --x: 82px;
+        }
+        body.touch #item-now {
+          width: 78px;
+          height: 78px;
+        }
+        body.touch #item-next {
+          width: 42px;
+          height: 42px;
+        }
+      }
+      /* On its side: one row along the top, and the middle left clear. */
+      @media (orientation: landscape) and (max-height: 520px) {
+        body.touch #board {
+          top: var(--top);
+          left: calc(var(--left) + 180px);
+          right: calc(var(--right) + 160px);
+        }
+        body.touch #minimap,
+        body.touch:has(#mission.part:not(.off)) #minimap {
+          top: calc(var(--top) + 40px);
+        }
+        body.touch #health,
+        body.touch:has(#mission.part:not(.off)) #health {
+          top: calc(var(--top) + 158px);
+        }
+        body.touch #mission,
+        body.touch #mission.part {
+          top: var(--top);
+          left: calc(var(--left) + 180px);
+        }
+        body.touch #hud,
+        body.touch:has(#mission.part:not(.off)) #hud {
+          top: calc(var(--top) + 52px);
+        }
+        body.touch #toast {
+          top: calc(var(--top) + 100px);
+          left: 50%;
+          right: auto;
+          transform: translateX(-50%);
+        }
+        body.touch #opening {
+          top: calc(var(--top) + 80px);
+        }
+        body.touch #radio {
+          left: calc(var(--left) + 216px);
+          right: calc(var(--right) + 180px);
+          bottom: var(--foot);
+          padding-right: 0;
+        }
+        body.touch.acts-right #radio {
+          left: calc(var(--left) + 180px);
+          right: calc(var(--right) + 216px);
+        }
+        body.touch #use.blocked,
+        #touch #touch-result {
+          bottom: calc(var(--foot) + 50px);
+        }
+        body.touch #use.blocked {
+          max-width: calc(100vw - 420px);
+        }
+        body.touch #menu .title h1 {
+          font-size: 17vh;
+        }
+      }
+      /* D-058: lower still, what is done would be over how the rider is: that goes beside the radar. */
+      @media (orientation: landscape) and (max-height: 410px) {
+        body.touch:not(.acts-right) #health,
+        body.touch:not(.acts-right):has(#mission.part:not(.off)) #health {
+          left: calc(var(--left) + 122px);
+          top: calc(var(--top) + 104px);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <picture id="still"><source srcset="./assets/title/tall.jpg" media="(max-aspect-ratio: 1/1)" /><img src="./assets/title/wide.jpg" alt="" /></picture>
+    <div id="soon"></div>
+    <div id="debug" hidden></div>
+    <div id="attribution">
+      Map data from OpenStreetMap ©
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>
+    </div>
+    <div id="channel" class="hud play-only">
+      <span id="channel-live">LIVE</span><span id="channel-name">CIVIC ONE</span><span id="channel-place">Soho</span><span id="hud-clock">13.00</span>
+    </div>
+    <div id="hud" class="hud play-only">
+      <div class="row"><span>In the bank</span><span id="hud-score">£00000</span></div>
+      <div class="row" id="hud-bag-row" hidden><span>In the bag</span><span id="hud-phones-slot" class="none" role="img" aria-label="Phones held"><span id="hud-phones">0</span></span></div>
+      <div class="row" id="hud-interest-row" hidden><span>Patrol interest</span><span id="hud-interest">None</span><span id="hud-stars" role="img" aria-label="Wanted level 0 of 5"><span class="star"></span><span class="star"></span><span class="star"></span><span class="star"></span><span class="star"></span></span></div>
+      <div id="hud-status"></div>
+      <div class="row" id="hud-combo-row" hidden><span id="hud-combo"></span><div class="bar"><div id="hud-combo-bar"></div></div></div>
+      <div class="row" id="hud-goal" hidden><svg id="hud-goal-arrow" viewBox="0 0 24 24"><path d="M12 1l9 20-9-5-9 5z" /></svg><span id="hud-goal-text"></span><div class="bar"><div id="hud-goal-bar"></div></div></div>
+      <div id="hud-pips"></div>
+      <div class="row" id="hud-vapes" hidden></div>
+    </div>
+    <div id="board" class="hud play-only" hidden></div>
+    <div id="names" class="hud play-only" hidden></div>
+    <div id="hud-hit"></div>
+    <div id="health" class="hud play-only" role="img" aria-label="Condition: Fine">
+      <svg viewBox="0 0 24 24"><path d="M12 21.5C5 16 1.5 12 1.5 7.7 1.5 4.6 3.9 2.5 6.7 2.5c2.1 0 4.1 1.2 5.3 3.4 1.2-2.2 3.2-3.4 5.3-3.4 2.8 0 5.2 2.1 5.2 5.2 0 4.3-3.5 8.3-10.5 13.8z" /></svg>
+      <span id="hud-condition">Fine</span>
+      <div class="bar"><div id="hud-condition-bar"></div></div>
+    </div>
+    <div id="items" class="hud play-only" role="img" aria-label="Nothing held">
+      <div class="held" id="item-now" data-key="KeyX"><img alt="" hidden /><span class="key">X</span></div>
+      <div class="held" id="item-next"><img alt="" hidden /><span class="key">X</span></div>
+      <span id="item-name"></span>
+    </div>
+    <div id="hud-bust" class="hud" hidden>
+      <span>Do keep moving</span>
+      <div class="bar"><div id="hud-bust-bar"></div></div>
+    </div>
+    <div id="busted" hidden>
+      <div id="busted-tag">BREAKING NEWS</div>
+      <h1 id="busted-head">It is given back</h1>
+      <div id="busted-detail"></div>
+    </div>
+    <div id="prompt" class="hud" hidden><span class="key">E</span><span class="key">RB</span><span id="prompt-text">Take the phone</span></div>
+    <div id="use" class="hud" data-key="KeyF" hidden><img id="use-pic" alt="" hidden /><span class="key">F</span><span class="key">LB</span><span id="use-text" class="ink"></span><div class="bar"><div id="use-bar"></div></div><svg class="press" viewBox="0 0 24 24" aria-hidden="true"><path id="use-icon" d="" /></svg><b id="use-word" class="press"></b><span id="use-how" class="press">Hold</span></div>
+    <div id="toast" class="hud ink"></div>
+    <div id="snatch-pop" class="hud" hidden></div>
+    <div id="mission" class="hud play-only ink">
+      <div id="mission-title"></div>
+      <div id="mission-objective"></div>
+      <div id="mission-aside"></div>
+      <div id="mission-timer"></div>
+      <div id="mission-drop" hidden>
+        <svg id="mission-arrow" viewBox="0 0 24 24"><path d="M12 1l9 20-9-5-9 5z" /></svg>
+        <span id="mission-goal">Stash</span> <span id="mission-dist"></span>
+      </div>
+    </div>
+    <div id="radio" class="hud ink" aria-live="polite"><b id="radio-who"></b><span id="radio-text"></span></div>
+    <div id="opening" class="hud play-only"><b id="opening-head"></b><span id="opening-sub"></span></div>
+    <div id="third" class="hud"><div><div id="third-head"></div><div id="third-sub"></div></div></div>
+    <div id="ticker" class="hud play-only"><b id="ticker-tag">HEADLINES</b><div id="ticker-run"><span id="ticker-text"></span></div></div>
+    <div id="speedo" class="hud play-only">
+      <span id="speedo-value">0</span>mph
+    </div>
+    <div id="boost" class="hud ink play-only ready"><span>Boost</span><div class="bar"><div id="boost-bar"></div></div></div>
+    <div id="brief" hidden>
+      <div id="brief-card" role="status">
+        <div id="brief-title"></div>
+        <div id="brief-head"></div>
+        <div id="brief-text"></div>
+        <div id="brief-go"></div>
+      </div>
+    </div>
+    <div id="fade" class="ink"></div>
+    <canvas id="minimap" class="hud play-only" role="img" aria-label="Radar"></canvas>
+    <div id="touch" hidden>
+      <div id="touch-steer"></div>
+      <button type="button" id="touch-take" class="act" data-key="KeyE"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2.5H16A1.5 1.5 0 0 1 17.5 4V20A1.5 1.5 0 0 1 16 21.5H8A1.5 1.5 0 0 1 6.5 20V4A1.5 1.5 0 0 1 8 2.5ZM10.5 18.5H13.5" /></svg>Take</button>
+      <button type="button" id="touch-stunt" class="act" data-key="Space"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="3.5" /><circle cx="18" cy="9" r="3.5" /><path d="M6 18L11 10L18 9M11 10L15 4.5H18" /></svg>Stunt</button>
+      <button type="button" id="touch-boost" class="act" data-key="ShiftLeft"><svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" pathLength="100" /></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12L12 5L19 12M5 19L12 12L19 19" /></svg>Boost</button>
+      <button type="button" id="touch-throw" class="gear" data-key="KeyX" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19C5 10 11 6 19 8M14.5 4L19 8L15 12.5" /></svg>Throw</button>
+      <button type="button" id="touch-vape" class="gear" data-key="KeyV" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18A4 4 0 0 1 7 10A5 5 0 0 1 16.5 8.5A4.5 4.5 0 0 1 17 18Z" /></svg>Vape</button>
+      <button type="button" id="touch-stuck" data-key="KeyR" hidden>Unstick</button>
+      <button type="button" id="touch-result" data-key="Enter" hidden>See the result</button>
+      <button type="button" id="touch-pause" data-key="KeyP" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5V19M16 5V19" /></svg></button>
+    </div>
+    <div id="menu" hidden></div>
+    <div id="loading" hidden><span>We are experiencing a short delay.</span><small>Soho will be with you presently. Here is some silence.</small><div id="loading-bar"><div id="loading-bar-fill"></div></div></div>
+    <div id="boot-error" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
