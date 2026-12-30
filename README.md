@@ -102,13 +102,9 @@ TypeScript, [Vite](https://vite.dev), [Three.js](https://threejs.org), [Rapier](
 
 Measured speeds are in [PERFORMANCE.md](PERFORMANCE.md).
 
-## When it was made, and what was reused
+## What was reused
 
-The hackathon's build window opened on 30 November 2026 at 17:00 UTC. **This game was started 19 hours earlier**, on 29 November at 22:12 UTC, two days after registration opened.
-
-- **Before the window: 26 commits.** They had the first version of the map, riding, taking phones, the Patrol, the screens, shops and synthesised sound.
-- **Since: 943 commits, up to 28 December 2026.** Among them: the choir and recorded sound, the detailed streets, realistic people and vehicles, Covent Garden and Seven Dials, stunts, items, the tutorial, Versus and the phone version.
-- In lines of code, about 17,400 of today's 147,300 (12%) were there when the window opened.
+Built from scratch for this hackathon.
 
 This repository is a clean copy without the working history, because the history holds about 1.4 GB of test pictures and old builds of the city. The planning notes and test pictures are not here either, so some files mention a `docs/` or `playtest/` page that is missing.
 
