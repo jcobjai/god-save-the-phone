@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GFX } from '../config';
+import { foretold } from '../core/foretold';
 import { hash01, simplifyLine } from '../map/geom2d';
 import { PAV, avenue, marketRect } from '../map/marketPlan';
 import type { LocalRect } from '../map/projection';
@@ -323,7 +324,10 @@ export function laidLengths(nav: NavData): Length[] {
 
 /** Lays the map's slabs. */
 export function laySlabs(nav: NavData): void {
-  const f = layingOf(laidLengths(nav), nav.bounds);
+  const f = foretold('slabs', () => {
+    const { ids, w, h, lengths } = layingOf(laidLengths(nav), nav.bounds);
+    return { ids, w, h, lengths };
+  });
   const ids = new THREE.DataTexture(f.ids as Uint8Array<ArrayBuffer>, f.w, f.h);
   const all = new THREE.DataTexture(f.lengths as Float32Array<ArrayBuffer>, ROW * 2, f.lengths.length / (ROW * 8), THREE.RGBAFormat, THREE.FloatType);
   for (const [u, t] of [[layingUniforms.uLaid, ids], [layingUniforms.uLengths, all]] as const) {

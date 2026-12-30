@@ -48,7 +48,7 @@ async function play(): Promise<void> {
       b.goFor = (r) => { go.call(b, r); tally[i]![`go:${b.way}`] = (tally[i]![`go:${b.way}`] ?? 0) + 1; };
     });
     const rescue = match.rescue.bind(match);
-    match.rescue = (e, s) => { stats[match.entrants.indexOf(e)]!.stuck++; return rescue(e, s); };
+    match.rescue = (e) => { stats[match.entrants.indexOf(e)]!.stuck++; return rescue(e); };
     let t = 0;
     let met = -1;
     arena.host.events.length = 0;

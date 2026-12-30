@@ -1,4 +1,5 @@
 import { atOnce } from '../core/breathe';
+import { foretold } from '../core/foretold';
 import * as THREE from 'three';
 import { GFX } from '../config';
 import { insides } from '../map/cells';
@@ -352,7 +353,7 @@ export const buildLinings = (...a: Parameters<typeof raiseLinings>): { pieces: P
 export function* raiseLinings(walls: readonly Volume[], built: (x: number, z: number, nx: number, nz: number) => boolean, ceiling: (x: number, z: number) => number | null, kerb: number, mats: Map<string, THREE.Material>, merge?: MergePlan): Generator<void, { pieces: Piece[]; done: { l: Lining; top: number }[] }> {
   const done: { l: Lining; top: number }[] = [];
   const P = GFX.lining;
-  const lines = linings(walls, GFX.over, built);
+  const lines = foretold('linings', () => linings(walls, GFX.over, built));
   const low = holding(groups(walls, GFX.over).low);
   const kits = new Map<string, { k: Kit; x: number; z: number }>();
   const kitAt = (x: number, z: number): Kit => {
@@ -373,7 +374,7 @@ export function* raiseLinings(walls: readonly Volume[], built: (x: number, z: nu
   }
   yield;
   // (Step 339: also where both sides are shops or houses, which have no lining.)
-  const across = beams(linings(walls, GFX.over, () => false), low, P.beam, P.most);
+  const across = beams(foretold('open', () => linings(walls, GFX.over, () => false)), low, P.beam, P.most);
   const reach = bays(across, P.beam);
   const near = across.map((q) => across.filter((e) => e !== q && Math.hypot(e.a[0] + e.b[0] - q.a[0] - q.b[0], e.a[1] + e.b[1] - q.a[1] - q.b[1]) < 24));
   const turns = hips(across, low, P.beam);

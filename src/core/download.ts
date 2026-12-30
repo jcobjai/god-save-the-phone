@@ -23,5 +23,13 @@ export async function download<T>(url: string, read: (r: Response) => Promise<T>
   }
 }
 
-/** The same, for what was sent packed. */
-export const unpacked = (r: Response): Promise<ArrayBuffer> => new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+/**
+ * The same, for what was sent packed. Some hosts (itch.io) see that a file is gzip and say so in its headers, and the browser has
+ * then unpacked it already: it is only unpacked here if it still begins as gzip does.
+ */
+export async function unpacked(r: Response): Promise<ArrayBuffer> {
+  const sent = await r.arrayBuffer();
+  const [a, b] = new Uint8Array(sent, 0, Math.min(2, sent.byteLength));
+  if (a !== 0x1f || b !== 0x8b) return sent;
+  return new Response(new Blob([sent]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}

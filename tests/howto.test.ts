@@ -29,9 +29,9 @@ describe('How to play', () => {
   });
 
   it('shows every control, on the keys or on the pad', () => {
-    expect(KEYS.map((k) => k.cap).sort()).toEqual(['A', 'C', 'D', 'E', 'Esc', 'F', 'Q', 'R', 'S', 'Shift', 'Space', 'V', 'W', 'X']);
+    expect(KEYS.map((k) => k.cap).sort()).toEqual(['A', 'C', 'D', 'E', 'Esc', 'F', 'Q', 'S', 'Shift', 'Space', 'V', 'W', 'X']);
     const caps = BUTTONS.map((b) => b.cap.toLowerCase().replace('d-pad ', ''));
-    for (const c of ['rt', 'lt', 'rb', 'lb', 'a', 'b', 'x', 'up', 'down', 'start', 'back']) {
+    for (const c of ['rt', 'lt', 'rb', 'lb', 'a', 'b', 'x', 'up', 'down', 'start']) {
       expect(PAD).toHaveProperty(c);
       expect(caps).toContain(c);
     }

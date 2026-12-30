@@ -35,6 +35,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { type PhysicsWorld, RAPIER } from '../physics/PhysicsWorld';
 import { breathe } from '../core/breathe';
+import { foretold, isForetold, openForetold, told } from '../core/foretold';
 import { loadCityTiles } from '../render/cityTiles';
 import { lampLit } from '../render/lampMap';
 import { applyLook } from '../render/look';
@@ -105,9 +106,10 @@ export class CityMap {
   }
 
   static async load(): Promise<CityMap> {
+    // LOAD (D-060): where everything along the streets goes is known from the release on; the map's own list is then not even asked for.
     const [gltf, nav, collision] = await Promise.all([
       loadCity(),
-      fetchJson<NavData>('nav.json'),
+      openForetold().then(() => (isForetold('nav') ? null : fetchJson<NavData>('nav.json'))),
       fetchJson<CollisionData>('collision.json'),
       loadCityTiles(),
     ]);
@@ -136,6 +138,7 @@ export class CityMap {
       }
     });
     await breathe();
+    if (!nav) return new CityMap(root, told<NavData>('nav')!, collision);
     const lawns = new Lawns(lawnTriangles(root).tris, []);
     const lawn = (x: number, z: number): boolean => lawns.under(x, z) !== null;
     await breathe();
@@ -170,7 +173,7 @@ export class CityMap {
       all = put(all);
       await breathe();
     }
-    return new CityMap(root, all, collision);
+    return new CityMap(root, foretold('nav', () => all), collision);
   }
 
   /** Static colliders: building walls (one trimesh), road slab, raised pavements + kerbs, and the world-bound walls. */

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DOWNLOAD } from '../src/config';
-import { NotDownloaded, download } from '../src/core/download';
+import { NotDownloaded, download, unpacked } from '../src/core/download';
 
 const text = (r: Response): Promise<string> => r.text();
 
@@ -41,5 +41,18 @@ describe('a download that is dropped (MOBILE)', () => {
     await expect(end).rejects.toBeInstanceOf(NotDownloaded);
     await expect(end).rejects.toThrow('city.bin: Load failed');
     expect(f).toHaveBeenCalledTimes(DOWNLOAD.waits.length + 1);
+  });
+});
+
+describe('what was sent packed', () => {
+  const words = new TextEncoder().encode('One senses that it will be.');
+  const packed = (): Promise<ArrayBuffer> => new Response(new Blob([words]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+
+  it('is unpacked', async () => {
+    expect(new Uint8Array(await unpacked(new Response(await packed())))).toEqual(words);
+  });
+
+  it('is left as it is when the browser has unpacked it already, as on itch.io', async () => {
+    expect(new Uint8Array(await unpacked(new Response(words)))).toEqual(words);
   });
 });

@@ -1849,7 +1849,6 @@
         --y: 0px;
         --size: 66px;
       }
-      #touch #touch-stuck,
       #touch #touch-result {
         left: 50%;
         right: auto;
@@ -1863,9 +1862,6 @@
         background: var(--gilt-light);
         font-size: 17px;
         text-shadow: none;
-      }
-      #touch #touch-stuck {
-        bottom: calc(var(--foot) + 204px);
       }
       #touch.watching > :not(#touch-result):not(#touch-pause) {
         display: none;
@@ -2421,7 +2417,6 @@
       <button type="button" id="touch-boost" class="act" data-key="ShiftLeft"><svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" pathLength="100" /></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12L12 5L19 12M5 19L12 12L19 19" /></svg>Boost</button>
       <button type="button" id="touch-throw" class="gear" data-key="KeyX" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19C5 10 11 6 19 8M14.5 4L19 8L15 12.5" /></svg>Throw</button>
       <button type="button" id="touch-vape" class="gear" data-key="KeyV" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18A4 4 0 0 1 7 10A5 5 0 0 1 16.5 8.5A4.5 4.5 0 0 1 17 18Z" /></svg>Vape</button>
-      <button type="button" id="touch-stuck" data-key="KeyR" hidden>Unstick</button>
       <button type="button" id="touch-result" data-key="Enter" hidden>See the result</button>
       <button type="button" id="touch-pause" data-key="KeyP" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5V19M16 5V19" /></svg></button>
     </div>

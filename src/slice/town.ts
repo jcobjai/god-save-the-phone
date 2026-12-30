@@ -1,3 +1,4 @@
+import { foretold, foretoldInParts, type Rest } from '../core/foretold';
 import { giveBack } from '../core/giveBack';
 import type { Cut } from './cutOut';
 import { HEAPS, toSeg } from '../map/backStreets';
@@ -197,6 +198,18 @@ interface Cell {
   born: number;
 }
 
+/** What `layOut` finds. */
+interface Laid {
+  fronts: Front[];
+  frontGrid: Map<string, number[]>;
+  cells: Map<string, Cell>;
+  lone: Map<string, Lone[]>;
+  curveEnds: XZ[];
+}
+/** Where a front's own frame is, off its ends: x along it, z out to the street; and back into it from the map, from the ground up. */
+const framesOf = (a: XZ, b: XZ): Pick<Front, 'frame' | 'inv'> => ({ frame: wallFrame(a, b, 0.14).frame, inv: wallFrame(a, b, 0).frame.invert() });
+const FRAMES: Rest<Laid> = { without: new Set(['frame', 'inv']), again: ({ fronts }) => fronts.forEach((f) => Object.assign(f, framesOf(f.a, f.b))) };
+
 const CELL = 48;
 /** MOBILE: the full form is never drawn, so never made. */
 const ONLY_LITE = GFX.fronts.lite < 0;
@@ -220,6 +233,9 @@ const family = (layer: number): string | null => {
   const m = t ? /^([a-z]+)_(a|b|blank|ground)$/.exec(t) : null;
   return m ? m[1]! : null;
 };
+
+/** Linings, how high each is, and what goes on from it. */
+type Behind = readonly { l: Lining; top: number; by: readonly { l: Lining; top: number }[] }[];
 
 /** The baked triangles, by where they are: what a front was, and what to hide while it is rebuilt. */
 class Old {
@@ -425,8 +441,10 @@ class Old {
 
   /** Step 478: the triangles of the chimney each one is part of (`stacks.ts`). */
   get stacks(): ReadonlyMap<number, readonly number[]> {
-    if (this.chimneys) return this.chimneys;
-    const out = (this.chimneys = new Map<number, readonly number[]>());
+    return (this.chimneys ??= foretold('stacks', () => this.stacked()));
+  }
+  private stacked(): Map<number, readonly number[]> {
+    const out = new Map<number, readonly number[]>();
     const pot = TILES.indexOf('chimney_pot');
     const { layer, c } = this.tri;
     for (let t = 0; t < layer.length; t++) {
@@ -480,8 +498,14 @@ class Old {
   }
 
   /** Step 308: the old walls that linings stand in for (`by`: with what goes on from each: another, or a front), gone for good. */
-  clear(linings: readonly { l: Lining; top: number; by: readonly { l: Lining; top: number }[] }[]): void {
-    const gone = new Map<THREE.Mesh, number[]>();
+  clear(linings: () => Behind): void {
+    const gone = foretold('cleared', () => this.behind(linings()));
+    this.hide(new Map([...gone].map(([mi, tris]) => [this.meshes[mi]!, tris])), true);
+    this.flush();
+  }
+  /** Which those are, mesh by mesh. */
+  private behind(linings: Behind): Map<number, number[]> {
+    const gone = new Map<number, number[]>();
     const seen = new Set<number>();
     const p = new THREE.Vector3();
     for (const { l, top, by } of linings)
@@ -493,10 +517,9 @@ class Old {
         const at = [0, 1, 2].map((q) => p.fromBufferAttribute(pos, this.orig[mi]![this.tri.i[t]! + q]!).applyMatrix4(mesh.matrixWorld).toArray());
         if (!stoodBefore([{ l, top }, ...by], at)) return;
         seen.add(t);
-        gone.set(mesh, [...(gone.get(mesh) ?? []), this.tri.i[t]!]);
+        gone.set(mi, [...(gone.get(mi) ?? []), this.tri.i[t]!]);
       });
-    this.hide(gone, true);
-    this.flush();
+    return gone;
   }
 
   hide(list: Map<THREE.Mesh, number[]>, on: boolean): void {
@@ -577,16 +600,16 @@ const turned = (f: Front, n: THREE.Vector3): boolean => f.over !== undefined && 
 const SIGN_LOOK = { roughness: 0.4, side: THREE.DoubleSide, envMapIntensity: 0.5, vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0.1 } as const;
 
 export class Town {
-  private readonly fronts: Front[] = [];
+  private fronts: Front[] = [];
   /** Fronts by 8 m square, to ask whether a point is in any of them. */
-  private readonly frontGrid = new Map<string, number[]>();
+  private frontGrid = new Map<string, number[]>();
   /** Step 307: old walls that stay, there being nothing else (`lone.ts`), by 8 m square. */
-  private readonly lone = new Map<string, Lone[]>();
+  private lone = new Map<string, Lone[]>();
   /** Per old triangle: the front that took it over, or -1. */
   private claim!: Int32Array;
   /** Per front: rebuilt now (made, in a cell being built or ready). Only these can stand in for old walls. */
   private live!: Uint8Array;
-  readonly cells = new Map<string, Cell>();
+  cells = new Map<string, Cell>();
   private old!: Old;
   private shops!: ShopUnits;
   /**
@@ -633,17 +656,22 @@ export class Town {
       this.book.ready(new THREE.MeshStandardMaterial(SIGN_LOOK));
     }
     yield;
-    const spots = cleanerSpots(nav, collision.walls);
+    const { spots, pints, looks, brooms, players } = yield* foretoldInParts('about', function* () {
+      const spots = cleanerSpots(nav, collision.walls);
+      yield;
+      const pints = drinkersAt(nav, collision.walls).flat();
+      const looks = browsersAt(nav, collision.walls, spots);
+      yield;
+      const brooms = sweeperSpots(nav, collision.walls);
+      yield;
+      const players = buskersAt(nav, collision.walls, [...spots, ...brooms, ...looks.map((g) => g.spot), ...pints.map((p) => ({ x: p.at[12]!, z: p.at[14]! }))]).flatMap((g) => g.people);
+      return { spots, pints, looks, brooms, players };
+    });
     this.wipers = cleanersAt(spots, nav.kerbHeight);
-    yield;
-    this.pints = drinkersAt(nav, collision.walls).flat();
-    const looks = browsersAt(nav, collision.walls, spots);
+    this.pints = pints;
     this.lookers = looks.flatMap((g) => g.people);
-    yield;
-    const brooms = sweeperSpots(nav, collision.walls);
     this.brooms = sweepersAt(brooms, nav.kerbHeight);
-    yield;
-    this.players = buskersAt(nav, collision.walls, [...spots, ...brooms, ...looks.map((g) => g.spot), ...this.pints.map((p) => ({ x: p.at[12]!, z: p.at[14]! }))]).flatMap((g) => g.people);
+    this.players = players;
     this.heaps = nav.props.filter((p) => HEAPS.has(p.type));
     this.tables = [...nav.props.filter((p) => p.type === 'table' || p.type === 'barrel' || STANDS.includes(p.type) || p.type in DROPS.kinds), ...spots, ...looks.map((g) => g.spot)];
     this.outside = [...leaving(terrace(this.tables, nav.kerbHeight), nav.shops ?? []), ...benches(nav.props, nav.kerbHeight)];
@@ -652,6 +680,90 @@ export class Town {
     this.old = new Old(city);
     yield;
     this.shops = new ShopUnits(nav.shops ?? []);
+    const streets: [XZ, XZ][] = [];
+    yield;
+    for (const e of nav.roads.edges) for (let i = 0; i + 1 < e.points.length; i++) streets.push([e.points[i]!, e.points[i + 1]!]);
+    yield;
+    for (const e of nav.pavements.edges) if (e.kind === 'pedestrian') for (let i = 0; i + 1 < e.points.length; i++) streets.push([e.points[i]!, e.points[i + 1]!]);
+    yield;
+    const standing = collision.walls.filter((w) => w.y0 <= 1 && w.y1 >= 2.5);
+    const sides = new Sides(standing.map((w) => w.ring), streets, standing.map((w) => w.y1));
+    this.built = (x, z, y) => sides.inside(x, z, y);
+    yield;
+    this.passage = overhead(collision.walls, GFX.over);
+    const lined = !new URLSearchParams(location.search).has('nolinings');
+    // LOAD (D-060): which walls are fronts, and all there is to know of them before one is built.
+    ({ fronts: this.fronts, frontGrid: this.frontGrid, cells: this.cells, lone: this.lone, curveEnds: this.curveEnds } = yield* foretoldInParts('town', () => this.layOut(nav, collision, skip, sides, streets, lined), FRAMES));
+    yield;
+    this.hire();
+    yield;
+    this.faceFar();
+    yield;
+    yield* this.cutWalls();
+    yield;
+    this.claim = new Int32Array(this.old.tri.m.length).fill(-1);
+    this.live = new Uint8Array(this.fronts.length);
+    yield;
+    this.steeple = steepleAt(collision.walls);
+    yield;
+    this.signatures = pickSignatures(this.fronts, nav);
+    yield;
+    this.pieces = [...buildPieces(this.fronts, this.mats, (t, b, i, s) => this.sign(t, b, i, s), this.plan)];
+    yield;
+    this.pieces.push(...(yield* buildLandmarks(nav, this.mats, (t, b, i, s) => this.sign(t, b, i, s), this.plan)));
+    yield;
+    if (this.steeple) this.pieces.push(buildSteeple(this.steeple, nav.kerbHeight, this.mats, this.plan));
+    this.pieces.push(...flowerBeds(nav, this.mats, this.plan));
+    yield;
+    this.pieces.push(...buildSites(nav, this.mats, (t, b, i, s) => this.sign(t, b, i, s), this.plan));
+    yield;
+    this.pieces.push(...statues(nav, this.mats, (t, b, i, s) => this.sign(t, b, i, s), this.plan));
+    yield;
+    this.pieces.push(...playAreas(nav, this.mats, (t, b, i, s) => this.sign(t, b, i, s), this.plan));
+    yield;
+    this.pieces.push(...buildScaffolds(nav, this.mats, (t, b, i, s) => this.sign(t, b, i, s), this.plan));
+    yield;
+    this.pieces.push(...buildHouseFlags(nav, this.mats, this.plan));
+    if (typeof document !== 'undefined') this.pieces.push(...buildLettings(lettingsOn(nav, collision), nav.kerbHeight, this.mats, this.plan));
+    yield;
+    this.pieces.push(...buildStrings(foretold('strings', () => wiresOver(nav, collision.walls)), nav.kerbHeight, this.mats, this.plan));
+    yield;
+    this.pieces.push(...buildCurtains(foretold('curtains', () => wiresOver(nav, collision.walls, GFX.curtain)), nav.kerbHeight, this.mats, this.plan));
+    yield;
+    this.pieces.push(...buildYardLights(collision.walls, nav.kerbHeight, this.mats, this.plan));
+    if (lined) {
+      const has = (x: number, z: number, nx: number, nz: number): boolean =>
+        this.around({ a: [x, z], b: [x, z] }, 1).some((f) => {
+          if (f.party || f.over !== undefined) return false;
+          const [dx, dz] = [(f.b[0] - f.a[0]) / f.length, (f.b[1] - f.a[1]) / f.length];
+          const s = (x - f.a[0]) * dx + (z - f.a[1]) * dz;
+          return -dz * nx + dx * nz > 0.8 && s > -0.1 && s < f.length + 0.1 && Math.abs((z - f.a[1]) * dx - (x - f.a[0]) * dz) < 0.5;
+        });
+      const { pieces, done } = yield* raiseLinings(collision.walls, has, ceilings(city), nav.kerbHeight, this.mats, this.plan);
+      yield;
+      yield;
+      this.pieces.push(...pieces, ...buildSoffits(undersidesOf(city, collision.walls), nav.pillars ?? [], this.mats, this.plan, (u) => this.piersUnder(u)), ...buildLoggias(rowsOf(undersidesOf(city, collision.walls), collision.walls), nav.kerbHeight, this.mats, this.plan));
+      for (const { l } of done) for (const f of new Set([...this.around({ a: l.a, b: l.a }, 0.7), ...this.around({ a: l.b, b: l.b }, 0.7)])) {
+        const [p, q] = linedEnds(f, [l]);
+        if (p || q) this.lined.set(f.id, [p || !!this.lined.get(f.id)?.[0], q || !!this.lined.get(f.id)?.[1]]);
+      }
+      this.old.clear(() => done.map((q) => ({ ...q, by: [...done.filter((o) => Math.min(Math.hypot(o.l.a[0] - q.l.b[0], o.l.a[1] - q.l.b[1]), Math.hypot(o.l.b[0] - q.l.a[0], o.l.b[1] - q.l.a[1])) < 1.2), ...this.around(q.l, 1).filter((f) => !f.party && f.over === undefined).map((f) => ({ l: { a: f.a, b: f.b, house: f.house }, top: q.top }))] })));
+    }
+    yield;
+    this.hall = LateHall.on(nav, this.mats, this.plan, (t, b, i, s) => this.sign(t, b, i, s));
+    if (this.hall) this.root.add(this.hall.root);
+    yield;
+    for (const p of this.pieces) {
+      this.root.add(p.group);
+      lampLitAll(p.group, 'wall');
+      if (/^(string|flag|let|scaffold)\d/.test(p.id)) farFade(p);
+    }
+    yield;
+    for (const m of this.mats.values()) dissolvable(m);
+  }
+
+  /** Every front there is, by where it is, by cell and by block. */
+  private *layOut(nav: NavData, collision: CollisionData, skip: (x: number, z: number, dx: number, dz: number) => boolean, sides: Sides, streets: readonly [XZ, XZ][], lined: boolean): Generator<void, Laid> {
     // Road centre-lines, bucketed, to tell a street front from a back wall.
     const roads = new Map<string, [XZ, XZ, number][]>();
     yield;
@@ -700,17 +812,7 @@ export class Town {
     const onTop = (w: (typeof collision.walls)[number], x: number, z: number): number => raisedTop(raised, w.y1, x, z);
     // Shopfront tiles the bake put on this side of a wall: a street front, whether or not a road is near.
     const shopTile = (x: number, z: number): boolean => this.shops.at(x, z, GFX.sides.shop);
-    const streets: [XZ, XZ][] = [];
-    yield;
-    for (const e of nav.roads.edges) for (let i = 0; i + 1 < e.points.length; i++) streets.push([e.points[i]!, e.points[i + 1]!]);
-    yield;
-    for (const e of nav.pavements.edges) if (e.kind === 'pedestrian') for (let i = 0; i + 1 < e.points.length; i++) streets.push([e.points[i]!, e.points[i + 1]!]);
-    yield;
-    const standing = collision.walls.filter((w) => w.y0 <= 1 && w.y1 >= 2.5);
-    const sides = new Sides(standing.map((w) => w.ring), streets, standing.map((w) => w.y1));
-    this.built = (x, z, y) => sides.inside(x, z, y);
-    yield;
-    const lanes = new Sides(standing.map((w) => w.ring), nav.pavements.edges.filter((e) => e.kind === 'pedestrian' || e.kind === 'footway').flatMap((e) => e.points.slice(1).map((p, i) => [e.points[i]!, p] as const)));
+    const lanes = new Sides(collision.walls.filter((w) => w.y0 <= 1 && w.y1 >= 2.5).map((w) => w.ring), nav.pavements.edges.filter((e) => e.kind === 'pedestrian' || e.kind === 'footway').flatMap((e) => e.points.slice(1).map((p, i) => [e.points[i]!, p] as const)));
     // `?nosides` leaves them baked, to compare.
     // `?nosplays`: the short walls at corners.
     // Step 288: the houses past the barriers are rebuilt to the roof, not the shop alone.
@@ -868,7 +970,7 @@ export class Town {
           const cell = `${Math.floor(((pa[0] + pb[0]) / 2) / CELL)},${Math.floor(((pa[1] + pb[1]) / 2) / CELL)}`;
           // Past the barriers it was only the shop level, with the baked floors above (cost, FB-1209): the whole house since step 288.
           const shed = beyond > 0 && !whole;
-          const front: Front = { id: this.fronts.length, a: pa, b: pb, h: shed ? Math.min(top, 4.4) : top, podium: shed || top < 4.6, free: [true, true], road, party: false, side: plain || undefined, behind, length: f.length, seed: seed++, house: Math.round(r[0]! * 10) * 31 + Math.round(r[1]! * 10), cell, frame: wallFrame(pa, pb, 0.14).frame, inv: f.frame.clone().invert() };
+          const front: Front = { id: this.fronts.length, a: pa, b: pb, h: shed ? Math.min(top, 4.4) : top, podium: shed || top < 4.6, free: [true, true], road, party: false, side: plain || undefined, behind, length: f.length, seed: seed++, house: Math.round(r[0]! * 10) * 31 + Math.round(r[1]! * 10), cell, ...framesOf(pa, pb) };
           enter(front);
           const own = ofRing.get(r);
           if (own) own.push(front);
@@ -879,7 +981,7 @@ export class Town {
     const late = (a: XZ, b: XZ, top: number, ring: readonly number[], behind: number, road: number, splay?: true): Front => {
       const f = wallFrame(a, b, 0);
       const cell = `${Math.floor((a[0] + b[0]) / 2 / CELL)},${Math.floor((a[1] + b[1]) / 2 / CELL)}`;
-      const front: Front = { id: this.fronts.length, a, b, h: top, podium: false, free: [true, true], road, party: false, side: true, splay, behind, length: f.length, seed: seed++, house: Math.round(ring[0]! * 10) * 31 + Math.round(ring[1]! * 10), cell, frame: wallFrame(a, b, 0.14).frame, inv: f.frame.clone().invert() };
+      const front: Front = { id: this.fronts.length, a, b, h: top, podium: false, free: [true, true], road, party: false, side: true, splay, behind, length: f.length, seed: seed++, house: Math.round(ring[0]! * 10) * 31 + Math.round(ring[1]! * 10), cell, ...framesOf(a, b) };
       enter(front);
       return front;
     };
@@ -997,7 +1099,6 @@ export class Town {
         }
     }
     // Step 308: a side wall with a house over all before it is seen only from the passage, which has a lining (`lining.ts`).
-    const lined = !new URLSearchParams(location.search).has('nolinings');
     if (lined) {
       const roofed = covered(collision.walls, GFX.over);
       for (const f of this.fronts) if (f.side && !f.party && !f.splay && roofed(f.a, f.b, f.h)) f.party = true;
@@ -1009,7 +1110,6 @@ export class Town {
     yield;
     for (const f of this.fronts) if (f.splay && !f.party) f.party = !(f.mate = mateOf(f, house.get(f.house) ?? []) ?? mateOf(f, this.around(f, GFX.splay.reach).filter((o) => !o.splay)) ?? undefined);
     yield;
-    this.passage = overhead(collision.walls, GFX.over);
     // Step 261: and the walls over the mouths of passages. Now that it is known which fronts are built. (`?noover` leaves them out.)
     if (splaysOn && !new URLSearchParams(location.search).has('noover'))
       for (let left = spansOver(collision.walls, GFX.over), n = -1; left.length !== n; ) {
@@ -1151,72 +1251,8 @@ export class Town {
         b.box = [Math.min(b.box[0], f.a[0], f.b[0]), Math.min(b.box[1], f.a[1], f.b[1]), Math.max(b.box[2], f.a[0], f.b[0]), Math.max(b.box[3], f.a[1], f.b[1])];
       }
     }
-    yield;
-    this.hire();
-    yield;
-    this.faceFar();
-    yield;
-    yield* this.cutWalls();
-    yield;
-    this.claim = new Int32Array(this.old.tri.m.length).fill(-1);
-    this.live = new Uint8Array(this.fronts.length);
-    yield;
-    this.steeple = steepleAt(collision.walls);
-    yield;
-    this.signatures = pickSignatures(this.fronts, nav);
-    yield;
-    this.pieces = [...buildPieces(this.fronts, this.mats, (t, b, i, s) => this.sign(t, b, i, s), this.plan)];
-    yield;
-    this.pieces.push(...(yield* buildLandmarks(nav, this.mats, (t, b, i, s) => this.sign(t, b, i, s), this.plan)));
-    yield;
-    if (this.steeple) this.pieces.push(buildSteeple(this.steeple, nav.kerbHeight, this.mats, this.plan));
-    this.pieces.push(...flowerBeds(nav, this.mats, this.plan));
-    yield;
-    this.pieces.push(...buildSites(nav, this.mats, (t, b, i, s) => this.sign(t, b, i, s), this.plan));
-    yield;
-    this.pieces.push(...statues(nav, this.mats, (t, b, i, s) => this.sign(t, b, i, s), this.plan));
-    yield;
-    this.pieces.push(...playAreas(nav, this.mats, (t, b, i, s) => this.sign(t, b, i, s), this.plan));
-    yield;
-    this.pieces.push(...buildScaffolds(nav, this.mats, (t, b, i, s) => this.sign(t, b, i, s), this.plan));
-    yield;
-    this.pieces.push(...buildHouseFlags(nav, this.mats, this.plan));
-    if (typeof document !== 'undefined') this.pieces.push(...buildLettings(lettingsOn(nav, collision), nav.kerbHeight, this.mats, this.plan));
-    yield;
-    this.pieces.push(...buildStrings(wiresOver(nav, collision.walls), nav.kerbHeight, this.mats, this.plan));
-    yield;
-    this.pieces.push(...buildCurtains(wiresOver(nav, collision.walls, GFX.curtain), nav.kerbHeight, this.mats, this.plan));
-    yield;
-    this.pieces.push(...buildYardLights(collision.walls, nav.kerbHeight, this.mats, this.plan));
-    if (lined) {
-      const has = (x: number, z: number, nx: number, nz: number): boolean =>
-        this.around({ a: [x, z], b: [x, z] }, 1).some((f) => {
-          if (f.party || f.over !== undefined) return false;
-          const [dx, dz] = [(f.b[0] - f.a[0]) / f.length, (f.b[1] - f.a[1]) / f.length];
-          const s = (x - f.a[0]) * dx + (z - f.a[1]) * dz;
-          return -dz * nx + dx * nz > 0.8 && s > -0.1 && s < f.length + 0.1 && Math.abs((z - f.a[1]) * dx - (x - f.a[0]) * dz) < 0.5;
-        });
-      const { pieces, done } = yield* raiseLinings(collision.walls, has, ceilings(city), nav.kerbHeight, this.mats, this.plan);
-      yield;
-      yield;
-      this.pieces.push(...pieces, ...buildSoffits(undersidesOf(city, collision.walls), nav.pillars ?? [], this.mats, this.plan, (u) => this.piersUnder(u)), ...buildLoggias(rowsOf(undersidesOf(city, collision.walls), collision.walls), nav.kerbHeight, this.mats, this.plan));
-      for (const { l } of done) for (const f of new Set([...this.around({ a: l.a, b: l.a }, 0.7), ...this.around({ a: l.b, b: l.b }, 0.7)])) {
-        const [p, q] = linedEnds(f, [l]);
-        if (p || q) this.lined.set(f.id, [p || !!this.lined.get(f.id)?.[0], q || !!this.lined.get(f.id)?.[1]]);
-      }
-      this.old.clear(done.map((q) => ({ ...q, by: [...done.filter((o) => Math.min(Math.hypot(o.l.a[0] - q.l.b[0], o.l.a[1] - q.l.b[1]), Math.hypot(o.l.b[0] - q.l.a[0], o.l.b[1] - q.l.a[1])) < 1.2), ...this.around(q.l, 1).filter((f) => !f.party && f.over === undefined).map((f) => ({ l: { a: f.a, b: f.b, house: f.house }, top: q.top }))] })));
-    }
-    yield;
-    this.hall = LateHall.on(nav, this.mats, this.plan, (t, b, i, s) => this.sign(t, b, i, s));
-    if (this.hall) this.root.add(this.hall.root);
-    yield;
-    for (const p of this.pieces) {
-      this.root.add(p.group);
-      lampLitAll(p.group, 'wall');
-      if (/^(string|flag|let|scaffold)\d/.test(p.id)) farFade(p);
-    }
-    yield;
-    for (const m of this.mats.values()) dissolvable(m);
+    const { fronts, frontGrid, cells, lone, curveEnds } = this;
+    return { fronts, frontGrid, cells, lone, curveEnds };
   }
 
   /** Cells whose middle is nearer than this cast shadows (GFX-CIRCUS lowers it: the baked blocks cast for the rest). */
@@ -1460,6 +1496,12 @@ export class Town {
 
   /** Step 359: old walls that new fronts stand in for in part only, cut where those end: each piece goes or stays by itself. */
   private *cutWalls(): Generator<void, void> {
+    const list = yield* foretoldInParts('cuts', () => this.cutsAt());
+    yield;
+    this.old.cut(list);
+    this.cuts = list.length;
+  }
+  private *cutsAt(): Generator<void, { t: number; at: number[] }[]> {
     const list: { t: number; at: number[] }[] = [];
     const { tri } = this.old;
     const [p, n, arm] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -1486,15 +1528,20 @@ export class Town {
         if (at.length) list.push({ t, at });
       }
     }
-    yield;
-    this.old.cut(list);
-    this.cuts = list.length;
+    return list;
   }
   /** How many walls that was (debug). */
   cuts = 0;
 
   /** Step 241: windows and doors for the fronts the bake left blank, for as long as they are not rebuilt. */
   private faceFar(): void {
+    const sheets = foretold('faces', () => this.farSheets());
+    if (sheets.length) this.old.lay(sheets);
+    // (Found now, not at the first one ridden by.)
+    void this.old.stacks;
+    this.faced = sheets.length;
+  }
+  private farSheets(): Parameters<Old['lay']>[0][number][] {
     const sheets: Parameters<Old['lay']>[0][number][] = [];
     const v = new THREE.Vector3();
     const { tri } = this.old;
@@ -1530,10 +1577,7 @@ export class Town {
         sheets.push({ mesh: most(mesh), at, n: new THREE.Vector3(0, 0, 1).transformDirection(f.frame), tile: tileLayer(s.tile), hash: Math.floor(hash01(f.seed, 241) * 200), u: s.u, v: s.v, color: c.slice(0, 3).map((q) => q / c[3]!) });
       }
     }
-    if (sheets.length) this.old.lay(sheets);
-    // (Found now, not at the first one ridden by.)
-    void this.old.stacks;
-    this.faced = sheets.length;
+    return sheets;
   }
   /** How many sheets that took (debug). */
   faced = 0;
@@ -1575,7 +1619,7 @@ export class Town {
     });
   }
 
-  private readonly curveEnds: XZ[] = [];
+  private curveEnds: XZ[] = [];
 
   /** Step 648: next to a curved corner a room draws in at the back, or its side wall stands in the curve's last window. */
   private besideCurve(f: Front, pinch: [number, number]): [number, number] {

@@ -108,7 +108,6 @@ export const KEYS: readonly Key[] = [
   { cap: 'Q', does: 'Handbrake', x: 1.5, y: 1 },
   { cap: 'W', does: 'Go', x: 2.5, y: 1, main: true },
   { cap: 'E', does: 'Take', x: 3.5, y: 1, main: true },
-  { cap: 'R', does: 'Unstick', x: 4.5, y: 1 },
   { cap: 'A', does: 'Left', x: 1.75, y: 2, main: true },
   { cap: 'S', does: 'Brake', x: 2.75, y: 2, main: true },
   { cap: 'D', does: 'Right', x: 3.75, y: 2, main: true },
@@ -120,7 +119,7 @@ export const KEYS: readonly Key[] = [
   { cap: 'Space', does: 'Tap: hop.  Hold: one wheel', x: 2.75, y: 4, w: 5, main: true },
 ];
 const BLANK: readonly [x: number, y: number, w?: number][] = [
-  [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0], [7, 0], [8, 0], [0, 1, 1.5], [5.5, 1], [6.5, 1], [7.5, 1], [8.5, 1, 0.5],
+  [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0], [7, 0], [8, 0], [0, 1, 1.5], [4.5, 1], [5.5, 1], [6.5, 1], [7.5, 1], [8.5, 1, 0.5],
   [0, 2, 1.75], [5.75, 2], [6.75, 2], [7.75, 2, 1.25], [2.25, 3], [6.25, 3], [7.25, 3, 1.75], [0, 4, 1.25], [1.25, 4, 1.5], [7.75, 4, 1.25],
 ];
 
@@ -142,7 +141,6 @@ export const BUTTONS: readonly { cap: string; does: string; x: number; y: number
   { cap: 'Stick', does: 'Steer', x: 196, y: 128, side: -1, line: 118 },
   { cap: 'D-pad up', does: 'Vape', x: 236, y: 168, side: -1, line: 162 },
   { cap: 'D-pad down', does: 'Item', x: 236, y: 196, side: -1, line: 206 },
-  { cap: 'Back', does: 'Unstick', x: 252, y: 112, side: -1, line: 0 },
   { cap: 'RT', does: 'Go', x: 344, y: 38, side: 1, line: 30 },
   { cap: 'RB', does: 'Take', x: 344, y: 66, side: 1, line: 74 },
   { cap: 'B', does: 'Tap: hop. Hold: one wheel', x: 368, y: 128, side: 1, line: 118 },

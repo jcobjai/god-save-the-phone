@@ -1,3 +1,4 @@
+import { foretold } from '../core/foretold';
 import { giveBack } from '../core/giveBack';
 import * as THREE from 'three';
 import { GFX, TRAFFIC } from '../config';
@@ -288,7 +289,10 @@ export function trackField(roads: NavGraph<RoadEdge>, b: LocalRect): TrackField 
 
 /** Lays the map's own tracks. */
 export function layTracks(roads: NavGraph<RoadEdge>, b: LocalRect): void {
-  const f = trackField(roads, b);
+  const f = foretold('tracks', () => {
+    const { data, w, h, metres } = trackField(roads, b);
+    return { data, w, h, metres };
+  });
   const t = new THREE.DataTexture(f.data as Uint8Array<ArrayBuffer>, f.w, f.h);
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;

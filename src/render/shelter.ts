@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GFX } from '../config';
+import { foretold } from '../core/foretold';
 import type { LocalRect } from '../map/projection';
 import type { CollisionWall } from '../map/types';
 import { inRing } from '../slice/over';
@@ -71,6 +72,12 @@ export function shelterField(walls: readonly Volume[], b: LocalRect, roofs: read
   }
   // Up to the walls beside it: the picture is read between its cells.
   for (const k of under) for (const o of [-w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1]) if (kind[k + o] === IN) data[k + o] = Math.max(data[k + o]!, data[k]!);
+  return sheltering({ data, w, h }, b);
+}
+
+/** Read as the shader does: between its cells. */
+function sheltering({ data, w, h }: Pick<ShelterField, 'data' | 'w' | 'h'>, b: LocalRect): ShelterField {
+  const { cell } = GFX.shelter;
   const at = (x: number, z: number): number => {
     const [fx, fz] = [(x - b.minX) / cell - 0.5, (z - b.minZ) / cell - 0.5];
     const [i, j] = [Math.floor(fx), Math.floor(fz)];
@@ -89,7 +96,10 @@ export const shelterAt = (x: number, z: number): number => laid?.at(x, z) ?? 0;
 
 /** Lays the map's own. */
 export function layShelter(walls: readonly Volume[], b: LocalRect, roofs: readonly (readonly number[])[] = []): void {
-  laid = shelterField(walls, b, roofs);
+  laid = sheltering(foretold('shelter', () => {
+    const { data, w, h } = shelterField(walls, b, roofs);
+    return { data, w, h };
+  }), b);
   const t = new THREE.DataTexture(laid.data as Uint8Array<ArrayBuffer>, laid.w, laid.h, THREE.RedFormat);
   t.unpackAlignment = 1;
   t.minFilter = t.magFilter = THREE.LinearFilter;

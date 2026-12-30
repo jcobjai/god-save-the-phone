@@ -22,8 +22,6 @@ export interface TouchView {
   boostReady: boolean;
   /** Someone in reach. */
   inReach: boolean;
-  /** Wedged against something. */
-  stuck: boolean;
   /** An Anadroid that could be thrown, and vapes. */
   canThrow: boolean;
   vapes: number;
@@ -47,7 +45,6 @@ export class TouchPad {
   private readonly zone = el('touch-steer');
   private readonly take = el('touch-take');
   private readonly boost = el('touch-boost');
-  private readonly stuck = el('touch-stuck');
   private readonly toss = el('touch-throw');
   private readonly vape = el('touch-vape');
   private readonly result = el('touch-result');
@@ -123,7 +120,6 @@ export class TouchPad {
     this.boost.style.setProperty('--charge', `${Math.round(Math.min(1, v.charge) * 100)}`);
     this.boost.classList.toggle('on', v.boosting);
     this.boost.classList.toggle('empty', !v.boostReady && !v.boosting);
-    this.stuck.hidden = !v.stuck || v.watching;
     this.toss.hidden = !v.canThrow;
     this.vape.hidden = v.vapes === 0;
     this.result.hidden = !v.watching;

@@ -231,6 +231,11 @@ export class Pedestrians {
   /** How many are about each rider (VERSUS). */
   private readonly about: number[] = [];
   private tick = 0;
+  /** NATIVE: with it, whoever is far from every rider is moved on only so often, by as much more (`PEDS_THRIFT`). The page moves everybody every tick. */
+  thrift: { readonly near: number; readonly rival: number; readonly mid: number; readonly every: readonly [number, number] } | null = null;
+  /** The tick each was last moved on, and is next to be. */
+  private readonly last: Int32Array;
+  private readonly due: Int32Array;
   private readonly pt: PathPoint = { x: 0, z: 0, tx: 0, tz: 0 };
   private filled = false;
   private readonly grid: CrowdGrid;
@@ -294,6 +299,8 @@ export class Pedestrians {
     this.ring = this.spots.length;
     this.paths = paths;
     this.peds = Array.from({ length: count + spare }, blankPed);
+    this.last = new Int32Array(count + spare);
+    this.due = new Int32Array(count + spare);
     this.grid = new CrowdGrid(count + spare, PEDS.round.ahead, count);
     const { edges } = paths.graph;
     const all = paths.samples();
@@ -554,11 +561,13 @@ export class Pedestrians {
     if (this.line && !this.still && (this.joinIn -= dt) <= 0) this.recruitLine();
     const playerSpeed = Math.hypot(player.vx, player.vz);
     this.spawnsLeft = this.filled ? PEDS.maxSpawnsPerTick * (riders?.length ?? 1) : this.peds.length;
-    if (riders) this.count(riders);
+    if (riders && (!this.thrift || this.tick % 8 === 1 || !this.filled)) this.count(riders);
     // Anyone may have been moved or sent home since the last tick.
     for (let i = 0; i < this.peds.length; i++) this.settle(i);
     for (let i = 0; i < this.peds.length; i++) {
-      if (riders) this.among(i, dt, riders);
+      if (riders && this.thrift) {
+        if (!this.sparing(i, dt, riders)) continue;
+      } else if (riders) this.among(i, dt, riders);
       else if (i < this.limit || this.peds[i]!.active) this.stepOne(i, dt, player, playerSpeed);
       this.settle(i);
     }
@@ -573,6 +582,30 @@ export class Pedestrians {
       for (const p of this.peds) if (p.active && (p.x - r.x) ** 2 + (p.z - r.z) ** 2 < PEDS.despawn ** 2) n++;
       this.about[k] = n;
     });
+  }
+
+  /** NATIVE: one of the crowd, if it is their turn: whether they were moved on. */
+  private sparing(i: number, dt: number, riders: readonly PlayerProbe[]): boolean {
+    const p = this.peds[i]!;
+    const { tick, last, due } = this;
+    if (!p.active) {
+      last[i] = tick;
+      due[i] = tick;
+      this.among(i, dt, riders);
+      return true;
+    }
+    if (tick < due[i]!) return false;
+    const T = this.thrift!;
+    const gone = Math.max(1, Math.min(T.every[1], tick - last[i]!));
+    last[i] = tick;
+    this.among(i, dt * gone, riders);
+    let near = Infinity;
+    for (let j = 1; j < riders.length; j++) near = Math.min(near, (p.x - riders[j]!.x) ** 2 + (p.z - riders[j]!.z) ** 2);
+    const own = (p.x - riders[0]!.x) ** 2 + (p.z - riders[0]!.z) ** 2;
+    const n = own < T.near ** 2 || near < T.rival ** 2 ? 1 : T.every[own < T.mid ** 2 ? 0 : 1];
+    // (Not all of them on the same tick.)
+    due[i] = tick + n - ((tick + i) % n);
+    return true;
   }
 
   /** VERSUS: walker `i` minds the rider it has to do with, or the nearest one; a new one turns up where there are fewest, and in nobody's sight. */

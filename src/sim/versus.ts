@@ -4,7 +4,6 @@ import type { Area } from '../map/areas';
 import { Streets } from '../map/streets';
 import type { NavData } from '../map/types';
 import type { Bike, BikeSpawn } from './Bike';
-import { forwardSpeed } from './bikeModel';
 import { Gameplay } from './Gameplay';
 import type { GameEvent, RamKind } from './events';
 import { tickMission } from './missions';
@@ -14,6 +13,7 @@ import { fly, roll } from './matchItems';
 import { stuntHit } from './stunts';
 import type { ItemKind } from './items';
 import type { LosTest } from './RoadMover';
+import { ontoRoad } from './unstick';
 import { bankBag, putBack, takeOut } from './score';
 
 /** One rider in the match. `brain` is null for the player. */
@@ -185,7 +185,7 @@ export class Versus {
         brain.step(dt, this.seenBy(e));
         if (brain.lost) {
           brain.lost = false;
-          this.rescue(e, true);
+          this.rescue(e);
         }
         bike.step(brain.input, dt);
         rules.begin(dt, false, false, brain.use);
@@ -393,24 +393,9 @@ export class Versus {
       }
   }
 
-  /** Back on the nearest road, standing. False if this is no moment for it. */
-  rescue(e: Entrant, stuck = false): boolean {
-    const { bike, rules } = e;
-    const { x, z } = bike.curr;
-    const S = V.rescue;
-    if (rules.out !== null) return false;
-    if (!stuck) {
-      if (Math.abs(forwardSpeed(bike.motion)) > S.speed || rules.policeWatching) return false;
-      if (this.riding.some((o) => o !== e && Math.hypot(o.bike.curr.x - x, o.bike.curr.z - z) < S.clear)) return false;
-    }
-    const { roads } = rules;
-    const s = roads.nearestSample(x, z, (q) => !this.riding.some((o) => o !== e && Math.hypot(o.bike.curr.x - q.x, o.bike.curr.z - q.z) < 3) && !rules.traffic.cars.some((c) => c.active && Math.hypot(c.x - q.x, c.z - q.z) < 8));
-    if (!s) return false;
-    const pt = roads.pointAt(s.edge, s.dist, { x: 0, z: 0, tx: 0, tz: 0 });
-    const { charge } = bike.motion;
-    bike.placeAt({ x: s.x, z: s.z, heading: Math.atan2(pt.tx, -pt.tz) });
-    bike.motion.charge = charge;
-    return true;
+  /** Wedged: back on the nearest road, clear of the others. False if there is none near. */
+  rescue(e: Entrant): boolean {
+    return ontoRoad(e.bike, e.rules, this.riding.filter((o) => o !== e).map((o) => o.bike.curr));
   }
 
   /** The order as it stands, or stood. */

@@ -50,6 +50,21 @@ const wheelUp = (e: Entrant): void => void Object.assign(e.bike.motion.stunt, { 
 const turning = (e: Entrant): void => void Object.assign(e.bike.motion.stunt, { mode: 'air', air: 0.8, vy: 2, axis: 'spin', turning: true, turned: 2 });
 
 describe('VERSUS (D-041)', () => {
+  it('puts a wedged rider back on the road, clear of the others, with the boost they had (Leo, 30 December: no key for it)', () => {
+    const [you, rival] = idle() as [Entrant, Entrant];
+    const { roads } = you.rules;
+    const s = arena.start;
+    you.bike.placeAt({ ...s, x: s.x + 6, z: s.z + 6 });
+    rival.bike.placeAt(s);
+    you.bike.motion.charge = 0.37;
+    expect(arena.match.rescue(you)).toBe(true);
+    const { x, z } = you.bike.curr;
+    const near = roads.nearestSample(x, z)!;
+    expect(Math.hypot(near.x - x, near.z - z)).toBeLessThan(0.1);
+    expect(Math.hypot(rival.bike.curr.x - x, rival.bike.curr.z - z)).toBeGreaterThanOrEqual(3);
+    expect(you.bike.motion.charge).toBeCloseTo(0.37);
+  });
+
   it('the ride lent for it holds the road on full lock, boosting or not, and only in a match (Leo, 26 December)', () => {
     const [you] = idle() as [Entrant];
     const t = you.bike.tuning;

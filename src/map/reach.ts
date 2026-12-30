@@ -15,7 +15,8 @@ export class ReachGrid {
   /** 0 sealed off, 1 wall or post, 2 rideable. */
   readonly cells: Uint8Array;
 
-  constructor(nav: NavData, collision: CollisionData, cell: number = REACH.cell) {
+  /** `known`: its cells, if they have been worked out already. */
+  constructor(nav: NavData, collision: CollisionData, cell: number = REACH.cell, known?: Uint8Array) {
     // The walls of the world are collision.bounds; that, not the map's own idea of its edge, is what stops the bike.
     const B = collision.bounds;
     this.cell = cell;
@@ -25,7 +26,8 @@ export class ReachGrid {
     this.maxZ = B.maxZ;
     this.w = Math.ceil((B.maxX - B.minX) / cell);
     this.h = Math.ceil((B.maxZ - B.minZ) / cell);
-    this.cells = new Uint8Array(this.w * this.h);
+    this.cells = known ?? new Uint8Array(this.w * this.h);
+    if (known) return;
     const rad = BIKE.capsuleRadius + 0.02;
     for (const w of collision.walls) {
       if (w.y0 > REACH.headroom) continue;

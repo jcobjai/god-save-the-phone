@@ -76,7 +76,7 @@ describe('played with the thumbs (MOBILE, D-053)', () => {
   });
 
   it('has every button it shows and explains', () => {
-    for (const key of ['KeyE', 'Space', 'ShiftLeft', 'KeyX', 'KeyF', 'KeyP', 'KeyR', 'Enter', 'KeyV']) expect(page).toContain(`data-key="${key}"`);
+    for (const key of ['KeyE', 'Space', 'ShiftLeft', 'KeyX', 'KeyF', 'KeyP', 'Enter', 'KeyV']) expect(page).toContain(`data-key="${key}"`);
     for (const h of HANDS.filter((q) => q.cap !== 'Item')) expect(page).toContain(`>${h.cap}</button>`);
   });
 

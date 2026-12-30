@@ -253,6 +253,16 @@ export const BIKE_MODEL = {
   },
 } as const;
 
+/** NATIVE (D-062): the app's rules run without a compiler, so it moves people on by where they are: every tick within `near` m of the player or `rival` m of another rider, every so many ticks up to `mid` m and beyond it. */
+export const PEDS_THRIFT = { near: 32, rival: 13, mid: 70, every: [3, 6] } as const;
+
+/**
+ * NATIVE (D-062): a finger drags and the bike goes that way over the screen; let go and it stops. Lengths are shares of `TOUCH_PAD.reach`, angles radians.
+ * `dead`: nearer than this is no push; `full`: from here on it is full speed, `least` of it at the least; `straight`: so far off ahead still counts as ahead;
+ * `gain`: steering per radian off; `sharp`: from and to which angle off it slows for the turn, to `slow` m/s; `about`: pulled back further round than this it turns right round, once.
+ */
+export const DRAG = { dead: 0.16, full: 0.75, least: 0.4, straight: 0.12, gain: 1.7, sharp: [0.6, 1.5], slow: 5.5, about: 2.2, stopped: 0.35 } as const;
+
 /** Pedestrians: a recycled pool walking the baked pavement graph around the player. */
 export const PEDS = {
   count: 360,
@@ -1144,7 +1154,6 @@ export const VERSUS = {
   /** A skin: how near, and how long before its owner can come to grief on it (s). */
   skin: { reach: 1, own: 1 },
   /** Put back on the road: only this slow (m/s), and not with a rival or the Patrol this close (m), unless stuck this long (s). */
-  rescue: { speed: 2, clear: 20, stuck: 5 },
   /** The bag, cashed at the end at this share of what it is worth, and what winning adds. */
   pay: { share: 1, win: 450 },
   /** D-045: what everybody rides, whatever the player has in Free Roam, with nothing bolted on. */
@@ -1836,7 +1845,8 @@ export const EDGE = {
   patrol: 3,
 } as const;
 
-export const STUCK = { speed: 0.4, hintAfter: 4 } as const;
+/** Going nowhere (m/s) with the throttle open for this long (s): put back on the road. */
+export const STUCK = { speed: 0.4, after: 4 } as const;
 
 /** Round radar in the corner; it turns with the bike, so ahead is always up. */
 /** The flood fill that says where the bike can go (src/map/reach.ts): the radar paints only that. */

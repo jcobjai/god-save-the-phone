@@ -1,6 +1,7 @@
 import './atRest';
 import { MatchBoard } from '../ui/matchBoard';
 import { RivalsView, knocked } from '../render/RivalsView';
+import { ontoRoad } from '../sim/unstick';
 import { type Entrant, Versus } from '../sim/versus';
 import type { ItemsShown } from '../render/ItemView';
 import type { PoliceUnit } from '../sim/Police';
@@ -28,7 +29,7 @@ import { ReachGrid } from '../map/reach';
 import * as THREE from 'three';
 import { AudioSystem } from '../audio/AudioSystem';
 import { FLUNG, ITEMS, ITEM_SHOTS, LITTER, SKID, SKID_SMOKE, TOUCH_PAD, TUTORIAL, VERSUS } from '../config';
-import { BLOW, LOOK, STUNTS, CITY_DETAIL, GFX, LOADING, CUTS, BIKE, BOOST, CARRY, CHASE_CAM, CREATORS, EDGE, SOLIDS, VEHICLE_RULES, DAYNIGHT, EFFECTS, FLY_CAM, MISSION, PED_MODEL, POLICE, RENDER, SIM, STASH, STUCK, LESSONS, SNATCH_MOMENT, HUD, VEHICLES, TRAFFIC_MODEL } from '../config';
+import { REACH, BLOW, LOOK, STUNTS, CITY_DETAIL, GFX, LOADING, CUTS, BIKE, BOOST, CARRY, CHASE_CAM, CREATORS, EDGE, SOLIDS, VEHICLE_RULES, DAYNIGHT, EFFECTS, FLY_CAM, MISSION, PED_MODEL, POLICE, RENDER, SIM, STASH, STUCK, LESSONS, SNATCH_MOMENT, HUD, VEHICLES, TRAFFIC_MODEL } from '../config';
 import { PressLatch } from './PressLatch';
 import { DebugOverlay } from '../debug/DebugOverlay';
 import { MapDebug } from '../debug/MapDebug';
@@ -119,6 +120,7 @@ import { lean } from '../render/lean';
 import { TouchPad } from '../ui/touch';
 import { PAD, readBikeInput, readThrow, readUse, readVape } from '../sim/controls';
 import { inParts } from './breathe';
+import { foretold } from './foretold';
 import { shown } from './shown';
 import { FixedStep } from './FixedStep';
 import type { Input } from './Input';
@@ -237,7 +239,6 @@ export class Game {
   /** Seconds spent on the throttle going nowhere. */
   /** This chase has been told about the green arrow. */
   private toldCuts = false;
-  private stuckTime = 0;
   /** The outfit colour last handed to the view (`undefined`: none yet). */
   private shownOutfit: number | null | undefined = undefined;
   private readonly scratchDir = new THREE.Vector3();
@@ -347,7 +348,7 @@ export class Game {
     yield;
     laySlabs(city.nav);
     yield;
-    this.view.scene.add(lookWords(lookSpots(city.nav)), tactileMesh(city.nav.tactile ?? [], city.nav.kerbHeight), ironMesh(city.nav.iron ?? [], city.nav.kerbHeight), ponds, this.barriers.root, this.dressing.root, this.sky.mesh, this.landmarks.root, this.headlight, this.headlight.target);
+    this.view.scene.add(lookWords(foretold('look', () => lookSpots(city.nav))), tactileMesh(city.nav.tactile ?? [], city.nav.kerbHeight), ironMesh(city.nav.iron ?? [], city.nav.kerbHeight), ponds, this.barriers.root, this.dressing.root, this.sky.mesh, this.landmarks.root, this.headlight, this.headlight.target);
     yield;
     this.atmosphere = new Atmosphere(this.view, this.sky, this.landmarks, this.dressing);
     this.trafficView = new TrafficView(this.fleet, this.shadows, this.coronas);
@@ -356,7 +357,7 @@ export class Game {
     yield;
     this.impacts = new Impacts(city.nav, city.solids, city.stairs);
     yield;
-    this.minimap = new Minimap(document.getElementById('minimap') as HTMLCanvasElement, city.nav, new ReachGrid(city.nav, city.met));
+    this.minimap = new Minimap(document.getElementById('minimap') as HTMLCanvasElement, city.nav, new ReachGrid(city.nav, city.met, REACH.cell, foretold('reach', () => new ReachGrid(city.nav, city.met).cells)));
     yield;
     this.pedView = new PedView(this.gameplay.peds.peds.length, this.figures, this.shadows);
     this.view.scene.add(this.pedView.root, this.rivalsView.root);
@@ -883,7 +884,6 @@ export class Game {
       boosting: m.boosting,
       boostReady: m.charge >= BOOST.minStart,
       inReach: g.target >= 0,
-      stuck: this.stuckFor > STUCK.hintAfter,
       canThrow: !g.match && g.items.held.length === 0 && g.score.bag.some((p) => p.tier === 'battered'),
       vapes: g.match ? 0 : this.profile.vapes,
       watching: this.watched !== null && this.watched !== undefined,
@@ -969,8 +969,9 @@ export class Game {
     return room;
   }
 
-  /** Debug toggles that work in every mode. */
+  /** Debug toggles that work in every mode. Development only: a release has none of them. */
   private handleGlobalKeys(): void {
+    if (!import.meta.env.DEV) return;
     const { input } = this;
     if (input.wasPressed('F3') || input.wasPressed('Backquote')) this.debug.toggle();
     if (input.wasPressed('F8')) {
@@ -1001,6 +1002,13 @@ export class Game {
       return;
     }
     if (this.shot) return;
+    if (this.watched && (input.wasPressed('Enter') || input.padPressed(PAD.a))) this.match.stop();
+    if (import.meta.env.DEV) this.handleDebugKeys();
+  }
+
+  /** For whoever is making it. None of these is in a release: players have the keys of How to play, and Settings. */
+  private handleDebugKeys(): void {
+    const { input } = this;
     if (input.wasPressed('KeyN')) {
       this.settings.timeMode = TIME_MODES[(TIME_MODES.indexOf(this.settings.timeMode) + 1) % TIME_MODES.length]!;
       this.applySettings();
@@ -1013,17 +1021,9 @@ export class Game {
     if (input.wasPressed('F9')) cycleResolution();
     if (input.wasPressed('BracketLeft')) adjustFog(-1);
     if (input.wasPressed('BracketRight')) adjustFog(1);
-    if (this.watched && (input.wasPressed('Enter') || input.padPressed(PAD.a))) this.match.stop();
-    if (input.wasPressed('KeyR') || input.padPressed(PAD.back)) {
-      if (!this.match.on) {
-        this.toSpawn();
-        this.snapView = true;
-      } else if (!this.watched) {
-        // No going back to the start in a match: only to the road, if stuck.
-        const me = this.match.entrants[0]!;
-        if (this.match.rescue(me, this.stuckFor > VERSUS.rescue.stuck)) this.snapView = true;
-        else this.hud.flash('Stop first, away from the Patrol and the others', 'info', 1.6);
-      }
+    if (input.wasPressed('KeyR') && !this.match.on) {
+      this.toSpawn();
+      this.snapView = true;
     }
     if (this.cameraMode === 'fly' && input.wasPressed('KeyO')) this.flyCam.overview();
     if (input.wasPressed('KeyH')) {
@@ -1068,12 +1068,12 @@ export class Game {
       if (gameplay.out === null) this.bike.step(this.bikeInput, this.stepper.stepDt);
       if (this.bike.teleported) this.snapView = true;
       match.step(this.stepper.stepDt, { snatch: this.snatchPress.take(), use: this.useHeld, vape: this.vapePress.take(), throw: this.throwPress.take() });
-      this.stuckFor = Math.abs(this.bike.speed) < STUCK.speed && this.bikeInput.throttle > 0.5 ? this.stuckFor + this.stepper.stepDt : Math.max(0, this.stuckFor - this.stepper.stepDt);
     } else {
       this.bike.step(this.bikeInput, this.stepper.stepDt);
       if (this.bike.teleported) this.snapView = true;
       gameplay.step(this.stepper.stepDt, this.snatchPress.take(), this.useHeld, this.vapePress.take(), this.throwPress.take());
     }
+    this.freeIfStuck(this.stepper.stepDt);
     if (this.bike.edgeHit > 0) this.barriers.hit(this.bike.curr.x, this.bike.curr.z, this.bike.edgeHit);
     if (this.bike.lastImpact > BIKE.impactSpeed) this.lastImpact = this.bike.lastImpact;
     if (gameplay.out === null) this.hear(this.stepper.stepDt);
@@ -1085,8 +1085,24 @@ export class Game {
   /** When the player last knocked somebody off (ms). */
   private ramSaid = -1e9;
 
-  /** How long the player has been going nowhere in a match (s). */
+  /** How long the player has been going nowhere with the throttle open (s). */
   private stuckFor = 0;
+
+  /** Wedged: after a while the rider is put back on the road, without having to ask. */
+  private freeIfStuck(dt: number): void {
+    const { bike, gameplay: g } = this;
+    const wedged = Math.abs(bike.speed) < STUCK.speed && this.bikeInput.throttle > 0.5 && !this.useHeld && g.out === null;
+    this.stuckFor = wedged ? this.stuckFor + dt : 0;
+    if (this.stuckFor < STUCK.after) return;
+    this.stuckFor = 0;
+    if (!(this.match.on ? this.match.rescue(this.match.entrants[0]!) : ontoRoad(bike, g))) {
+      // (No road near: the start will do, but not in a match.)
+      if (this.match.on) return;
+      this.toSpawn();
+    }
+    this.snapView = true;
+    this.hud.flash('Back on the road', 'info', 1.6);
+  }
 
   /** What was just ridden into. */
   private hear(dt: number): void {
@@ -1707,17 +1723,6 @@ export class Game {
     };
     if (g.heli.active) this.policeDots.push(g.heli);
     if (riding) this.minimap.update(frameDt, seen.curr.x, seen.curr.z, seen.motion.heading, this.policeDots, g.mission.showDropOff ? stash : null, g.pickups, g.score.phonesHeld > 0 && !match.on ? g.stashes : [], match.on ? [] : this.radarShops(g.mark > 0), evade, g.stashRadar, g.items.spots, this.rivalDots);
-
-    // Wedged somewhere with the throttle open: remind the player there is a way out.
-    if (riding && this.bikeInput.throttle > 0.5 && Math.abs(this.bike.speed) < STUCK.speed) {
-      this.stuckTime += frameDt;
-      if (this.stuckTime > STUCK.hintAfter) {
-        this.hud.flash(this.device === 'touch' ? 'Stuck? Pull a finger back, or tap Unstick' : 'Stuck? Press R (pad: Back)', 'info', 2);
-        this.stuckTime = 0;
-      }
-    } else {
-      this.stuckTime = 0;
-    }
   }
 
   private readonly rivalDots: { x: number; z: number; color: string }[] = [];
